@@ -279,10 +279,10 @@ func _move_effects(delta: float) -> void:
 	_signs = _signs.filter(func(mark): return mark.age < 0.8)
 
 func _paint() -> void:
-	_paint_sky()
+	paint_sky()
 	paint()
 
-func _paint_sky() -> void:
+func paint_sky() -> void:
 	var x := 0.0
 	while x < size.x:
 		_canvas.draw_texture(SKY, Vector2(x, 0))
