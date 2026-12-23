@@ -10,6 +10,7 @@ const LINE_LENGTH: int = 150
 const LINE_STEP: float = 5.0
 const TOUCH: float = 10.0
 const TURN: float = 8.0
+const EDGE_SLIP := Vector2(14, 14)
 const SKY_SHADER := preload("res://assets/issues/possible_issues/fuel loop/whirlpool_sky.gdshader")
 const MAX_WHIRLS: int = 3
 const WHIRL_LIMIT: float = 120.0
@@ -129,8 +130,8 @@ func _fly(delta: float) -> void:
 	heading += clampf(angle_difference(heading, wanted) * 14.0, -TURN, TURN) * delta
 	var pace: float = by_level([182, 194, 206, 218]) + played / duration * 24.0
 	hero_at += Vector2.from_angle(heading) * pace * delta
-	var low := Vector2(26, 34)
-	var high := size - Vector2(26, 30)
+	var low := Vector2(26, 34) - EDGE_SLIP
+	var high := size - Vector2(26, 30) + EDGE_SLIP
 	if hero_at.x < low.x or hero_at.x > high.x:
 		heading = PI - heading
 	if hero_at.y < low.y or hero_at.y > high.y:
