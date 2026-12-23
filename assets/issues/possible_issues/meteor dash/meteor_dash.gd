@@ -7,6 +7,8 @@ const DASH_MAX: float = 250.0
 const SLOW: float = 0.16
 const BLAST: float = 90.0
 const LANE: float = 19.0
+const SLOW_MUSIC := preload("res://assets/audio/background/music_slow.ogg")
+const SLOW_MUSIC_PITCH: float = 0.72
 
 @export var rock_power: int = 1
 
@@ -24,8 +26,28 @@ var next_rock: float = 0.0
 var next_fire: float = 3.0
 var next_bomb: float = 6.0
 var run: int = 0
+var music_slow: float = 0.0
+var _slow_music := AudioStreamPlayer.new()
+
+func _ready() -> void:
+	super()
+	_slow_music.stream = SLOW_MUSIC
+	_slow_music.bus = &"Music"
+	add_child(_slow_music)
+
+func _process(delta: float) -> void:
+	super(delta)
+	_bend_music(delta)
+
+func _close() -> void:
+	super()
+	_restore_music()
+
+func _exit_tree() -> void:
+	_restore_music()
 
 func setup() -> void:
+	AudioServer.register_stream_as_sample(SLOW_MUSIC)
 	hero_at = Vector2(size.x * 0.46, 196)
 	charge = 3.0
 	for i in 10:
@@ -51,6 +73,31 @@ func on_release() -> void:
 	run = 0
 	trail.append({"from": hero_at, "to": hero_at, "age": 0.0})
 	sound("launch", 1.2, -4.0)
+
+func _bend_music(delta: float) -> void:
+	var slowing := holding and phase == Phase.PLAYING
+	if not slowing and music_slow == 0.0:
+		return
+	music_slow = move_toward(music_slow, 1.0 if slowing else 0.0, delta / (0.32 if slowing else 0.24))
+	if music_slow == 0.0:
+		_restore_music()
+		return
+	if Music.playing and not _slow_music.playing:
+		_slow_music.play(Music.get_playback_position())
+	var amount := smoothstep(0.0, 1.0, music_slow)
+	var wobble := sin(clock * TAU * 1.7) * 0.014 * amount
+	Music.pitch_scale = lerpf(1.0, SLOW_MUSIC_PITCH, amount) + wobble
+	Music.volume_db = linear_to_db(lerpf(1.0, 0.18, amount))
+	_slow_music.pitch_scale = Music.pitch_scale
+	_slow_music.volume_db = linear_to_db(maxf(amount, 0.001))
+
+func _restore_music() -> void:
+	if music_slow == 0.0 and not _slow_music.playing:
+		return
+	music_slow = 0.0
+	_slow_music.stop()
+	Music.pitch_scale = 1.0
+	Music.volume_db = 0.0
 
 func _dash_end() -> Vector2:
 	var way := pointer - hero_at
