@@ -155,7 +155,7 @@ func _add_more(delta: float) -> void:
 		for i in randi_range(2, 3):
 			_add_rock(at + Vector2(randf_range(-44, 44), randf_range(-44, 44)))
 	if next_fire <= 0.0:
-		var pace: float = by_level([2.2, 1.6, 1.15, 0.85])
+		var pace: float = by_level([1.8, 1.6, 1.15, 0.85])
 		next_fire = lerpf(pace, pace * 0.6, played / duration)
 		_add_fire()
 	if next_bomb <= 0.0 and bombs.size() < 2:
@@ -181,7 +181,7 @@ func _add_rock(at: Vector2) -> void:
 func _add_fire() -> void:
 	var at := _outside()
 	var way := (hero_at + Vector2(randf_range(-40, 40), randf_range(-40, 40)) - at).normalized()
-	var pace: float = by_level([115, 140, 165, 190])
+	var pace: float = by_level([130, 140, 165, 190])
 	fires.append({"at": at, "speed": way * randf_range(0.85, 1.15) * pace, "seed": randf(), "gone": false})
 
 func _move_rocks(delta: float) -> void:
