@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dlw56pnkaeo2w"
-path="res://.godot/imported/satellite.png-f85e421b1089037b6fdf8bc68a17aa30.ctex"
+uid="uid://b5woji6k3u705"
+path="res://.godot/imported/satellites.png-686793d901c8cc6bae5c69443be92d41.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/issues/possible_issues/shared/sprites/satellite.png"
-dest_files=["res://.godot/imported/satellite.png-f85e421b1089037b6fdf8bc68a17aa30.ctex"]
+source_file="res://assets/issues/possible_issues/shared/sprites/satellites.png"
+dest_files=["res://.godot/imported/satellites.png-686793d901c8cc6bae5c69443be92d41.ctex"]
 
 [params]
 

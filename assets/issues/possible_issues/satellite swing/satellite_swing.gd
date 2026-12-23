@@ -1,6 +1,7 @@
 extends MiniGame
 
-const SATELLITE := preload("res://assets/issues/possible_issues/shared/sprites/satellite.png")
+const SATELLITES := preload("res://assets/issues/possible_issues/shared/sprites/satellites.png")
+const SATELLITE_GLOWS: Array[Color] = [Color("4f9dff"), Color("ff5fae"), Color("ffb52e"), Color("8f5bff"), Color("8fd92b"), Color("6a74e6"), Color("9fd0ff")]
 const FIRE_WALL := preload("res://assets/issues/possible_issues/shared/sprites/fire_wall.png")
 const BLUE_BARREL := preload("res://assets/issues/possible_issues/barrel invader/barrels/slot/holo1.png")
 const RED_BARREL := preload("res://assets/issues/possible_issues/barrel invader/barrels/tnt/tnt barrels.png")
@@ -19,6 +20,7 @@ const HAND := Vector2(4, -16)
 var hero_at: Vector2
 var speed: Vector2
 var satellites: Array[Vector2] = []
+var satellite_designs: Dictionary[Vector2, int] = {}
 var barrels: Array[Dictionary] = []
 var hooked: bool = false
 var hook_at: Vector2
@@ -30,7 +32,10 @@ var ghosts: Array[Vector2] = []
 
 func setup() -> void:
 	hero_at = Vector2(size.x * 0.36, 214)
-	satellites = [hero_at + Vector2(42, -138), hero_at + Vector2(190, -104)]
+	satellites = []
+	satellite_designs = {}
+	_add_satellite(hero_at + Vector2(42, -138))
+	_add_satellite(hero_at + Vector2(190, -104))
 	barrels = []
 	last_hook = satellites[0]
 	wall_x = -60.0
@@ -173,8 +178,15 @@ func _add_ahead() -> void:
 			_add_barrel(Vector2(middle + randf_range(-18, 18), randf_range(212, 292)), false)
 		if randf() < red_chance:
 			_add_barrel(Vector2(middle + randf_range(-36, 36), randf_range(180, 304)), true)
-		satellites.append(next)
+		_add_satellite(next)
 	satellites = satellites.filter(func(satellite): return satellite.x > view_x - size.x * 0.5 or satellite == last_hook)
+
+func _add_satellite(at: Vector2) -> void:
+	var design := randi() % SATELLITE_GLOWS.size()
+	if not satellites.is_empty() and design == satellite_designs[satellites[-1]]:
+		design = (design + 1) % SATELLITE_GLOWS.size()
+	satellite_designs[at] = design
+	satellites.append(at)
 
 func _add_barrel(at: Vector2, red: bool) -> void:
 	for barrel in barrels:
@@ -220,14 +232,15 @@ func _next_after(satellite: Vector2) -> Vector2:
 	return Vector2.INF
 
 func _paint_satellite(at: Vector2, on: bool, aimed: bool) -> void:
-	glow(at, 90 if on else 62, TEAL if on else Color("4f9dff"), 0.62 if on else (0.5 if aimed else 0.3))
+	var design := satellite_designs[at]
+	glow(at, 90 if on else 62, TEAL if on else SATELLITE_GLOWS[design], 0.62 if on else (0.5 if aimed else 0.3))
 	var look := 0
 	if on:
 		look = 2
 	elif aimed:
 		look = 1
 		corners(at + Vector2(-1, -2), Vector2(54, 37))
-	sprite(SATELLITE, Rect2(look * 112, 0, 112, 72), at)
+	sprite(SATELLITES, Rect2(look * 112, design * 72, 112, 72), at)
 
 func _paint_barrel(barrel: Dictionary) -> void:
 	var at: Vector2 = barrel.at + Vector2(0, roundf(sin(clock * 3.0 + barrel.seed) * 3.0))
