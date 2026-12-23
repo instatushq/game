@@ -180,7 +180,8 @@ func _add_ahead() -> void:
 		if randf() < red_chance:
 			_add_barrel(Vector2(middle + randf_range(-36, 36), randf_range(180, 304)), true)
 		_add_satellite(next)
-	satellites = satellites.filter(func(satellite): return satellite.x > view_x - size.x * 0.5 or satellite == last_hook)
+	var oldest := minf(view_x - size.x * 0.5, last_hook.x)
+	satellites = satellites.filter(func(satellite): return satellite.x >= oldest)
 
 func _add_satellite(at: Vector2) -> void:
 	var design := randi() % SATELLITE_GLOWS.size()
