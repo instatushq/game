@@ -80,7 +80,7 @@ func play(delta: float) -> void:
 	speed = speed.limit_length(TOP_SPEED)
 	_touch_barrels()
 	_add_ahead()
-	var pace: float = lerpf(by_level([135, 160, 185, 210]), by_level([215, 245, 280, 315]), played / duration)
+	var pace: float = lerpf(by_level([115, 160, 185, 210]), by_level([180, 245, 280, 315]), played / duration)
 	wall_x = maxf(wall_x + pace * delta, hero_at.x - size.x * 0.62)
 	if hero_at.y > SCREEN_HEIGHT + 30:
 		_catch_fall()
@@ -169,12 +169,13 @@ func _burn() -> void:
 	speed.x = maxf(speed.x, 200.0)
 
 func _add_ahead() -> void:
-	var red_chance: float = by_level([0.16, 0.26, 0.36, 0.46])
+	var red_chance: float = by_level([0.1, 0.26, 0.36, 0.46])
+	var blue_chance: float = by_level([0.7, 0.55, 0.55, 0.55])
 	while satellites[-1].x < hero_at.x + size.x * 1.4:
 		var last := satellites[-1]
 		var next := Vector2(last.x + randf_range(128, 162), randf_range(62, 142))
 		var middle := (last.x + next.x) / 2.0
-		if randf() < 0.55:
+		if randf() < blue_chance:
 			_add_barrel(Vector2(middle + randf_range(-18, 18), randf_range(212, 292)), false)
 		if randf() < red_chance:
 			_add_barrel(Vector2(middle + randf_range(-36, 36), randf_range(180, 304)), true)
