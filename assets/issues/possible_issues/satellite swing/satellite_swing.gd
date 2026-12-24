@@ -2,6 +2,9 @@ extends MiniGame
 
 const SATELLITES := preload("res://assets/issues/possible_issues/shared/sprites/satellites.png")
 const SATELLITE_GLOWS: Array[Color] = [Color("4f9dff"), Color("ff5fae"), Color("ffb52e"), Color("8f5bff"), Color("8fd92b"), Color("6a74e6"), Color("9fd0ff")]
+const SATELLITE_PACES: Array[float] = [6.0, 3.0, 3.0, 4.0, 5.0, 8.0, 6.0]
+const SATELLITE_FRAMES: int = 8
+const DRIFT: float = 8.0
 const FIRE_WALL := preload("res://assets/issues/possible_issues/shared/sprites/fire_wall.png")
 const BLUE_BARREL := preload("res://assets/issues/possible_issues/barrel invader/barrels/slot/holo1.png")
 const RED_BARREL := preload("res://assets/issues/possible_issues/barrel invader/barrels/tnt/tnt barrels.png")
@@ -20,7 +23,7 @@ const HAND := Vector2(4, -16)
 var hero_at: Vector2
 var speed: Vector2
 var satellites: Array[Vector2] = []
-var satellite_designs: Dictionary[Vector2, int] = {}
+var satellite_looks: Dictionary[Vector2, Dictionary] = {}
 var barrels: Array[Dictionary] = []
 var hooked: bool = false
 var hook_at: Vector2
@@ -33,7 +36,7 @@ var ghosts: Array[Vector2] = []
 func setup() -> void:
 	hero_at = Vector2(size.x * 0.36, 214)
 	satellites = []
-	satellite_designs = {}
+	satellite_looks = {}
 	_add_satellite(hero_at + Vector2(42, -138))
 	_add_satellite(hero_at + Vector2(190, -104))
 	barrels = []
@@ -43,7 +46,8 @@ func setup() -> void:
 	_add_ahead()
 	barrels = barrels.filter(func(barrel): return barrel.at.x > hero_at.x + 190)
 
-func idle(_delta: float) -> void:
+func idle(delta: float) -> void:
+	_move_satellites(delta)
 	hero_at.y = 214 + roundf(sin(clock * 2.5) * 3.0)
 
 func on_press() -> void:
@@ -80,6 +84,7 @@ func play(delta: float) -> void:
 	speed = speed.limit_length(TOP_SPEED)
 	_touch_barrels()
 	_add_ahead()
+	_move_satellites(delta)
 	var pace: float = lerpf(by_level([115, 160, 185, 210]), by_level([180, 245, 280, 315]), played / duration)
 	wall_x = maxf(wall_x + pace * delta, hero_at.x - size.x * 0.62)
 	if hero_at.y > SCREEN_HEIGHT + 30:
@@ -185,10 +190,31 @@ func _add_ahead() -> void:
 
 func _add_satellite(at: Vector2) -> void:
 	var design := randi() % SATELLITE_GLOWS.size()
-	if not satellites.is_empty() and design == satellite_designs[satellites[-1]]:
+	if not satellites.is_empty() and design == satellite_looks[satellites[-1]].design:
 		design = (design + 1) % SATELLITE_GLOWS.size()
-	satellite_designs[at] = design
+	satellite_looks[at] = {"design": design, "start": randf() * 8.0, "period": randf_range(4.2, 5.6), "calm": 0.0, "held": false, "hooked_for": INF, "free_for": INF}
 	satellites.append(at)
+
+func _move_satellites(delta: float) -> void:
+	for satellite in satellites:
+		var look := satellite_looks[satellite]
+		look.hooked_for += delta
+		look.free_for += delta
+		var held := hooked and satellite == hook_at
+		if held != look.held:
+			look.held = held
+			look["hooked_for" if held else "free_for"] = 0.0
+		look.calm = move_toward(look.calm, 1.0 if held else 0.0, delta / (0.25 if held else 0.8))
+
+## Only the drawing moves; hooking and swinging use the resting place, so the swing stays steady.
+func _drawn_at(satellite: Vector2) -> Vector2:
+	var look := satellite_looks[satellite]
+	var offset: float = sin((clock + look.start) / look.period * TAU) * DRIFT * (1.0 - smoothstep(0.0, 1.0, look.calm))
+	if look.hooked_for < 0.7:
+		offset += sin(PI * sqrt(look.hooked_for / 0.7)) * 5.0
+	if look.free_for < 0.5:
+		offset -= sin(PI * look.free_for / 0.5) * 3.0
+	return satellite + Vector2(0, offset)
 
 func _add_barrel(at: Vector2, red: bool) -> void:
 	for barrel in barrels:
@@ -219,7 +245,7 @@ func paint() -> void:
 		for barrel in barrels:
 			_paint_barrel(barrel)
 	if next != Vector2.INF:
-		var way := next + HOOK - hero_at
+		var way := _drawn_at(next) + HOOK - hero_at
 		for i in 14:
 			_canvas.draw_rect(Rect2((to_screen(hero_at + way * (i + 1.0) / 16.0)).round(), Vector2(2, 2)), Color(LIGHT_TEAL, 0.7))
 	_paint_hero(done)
@@ -233,16 +259,17 @@ func _next_after(satellite: Vector2) -> Vector2:
 			return other
 	return Vector2.INF
 
-func _paint_satellite(at: Vector2, on: bool, aimed: bool) -> void:
-	var design := satellite_designs[at]
+func _paint_satellite(satellite: Vector2, on: bool, aimed: bool) -> void:
+	var at := _drawn_at(satellite)
+	var look := satellite_looks[satellite]
+	var design: int = look.design
 	glow(at, 90 if on else 62, TEAL if on else SATELLITE_GLOWS[design], 0.62 if on else (0.5 if aimed else 0.3))
-	var look := 0
-	if on:
-		look = 2
-	elif aimed:
-		look = 1
+	if aimed and not on:
 		corners(at + Vector2(-1, -2), Vector2(54, 37))
-	sprite(SATELLITES, Rect2(look * 112, design * 72, 112, 72), at)
+	var frame := int((clock + look.start) * SATELLITE_PACES[design]) % SATELLITE_FRAMES
+	var row := design * 2 + (1 if on else 0)
+	var tint := Color.WHITE if on or aimed else Color(0.86, 0.86, 0.86)
+	sprite(SATELLITES, Rect2(frame * 112, row * 72, 112, 72), at, 0.0, tint)
 
 func _paint_barrel(barrel: Dictionary) -> void:
 	var at: Vector2 = barrel.at + Vector2(0, roundf(sin(clock * 3.0 + barrel.seed) * 3.0))
@@ -252,7 +279,7 @@ func _paint_barrel(barrel: Dictionary) -> void:
 func _paint_hero(done: bool) -> void:
 	if done:
 		glow(hero_at, 90, TEAL, 0.45)
-		cable(hook_at + HOOK, hero_at + Vector2(2, -22))
+		cable(_drawn_at(hook_at) + HOOK, hero_at + Vector2(2, -22))
 		hero("up", 4, hero_at)
 		finished_message(hero_at)
 		return
@@ -269,7 +296,7 @@ func _paint_hero(done: bool) -> void:
 	for i in range(ghosts.size() - 1, 0, -2):
 		hero_shadow(pose, frame, ghosts[i], tilt, false, Color(TEAL, 0.24 - 0.02 * i))
 	if hooked:
-		cable(hook_at + HOOK, hero_at + HAND)
+		cable(_drawn_at(hook_at) + HOOK, hero_at + HAND)
 	glow(hero_at, 46, Color("ff3b4e") if hurt_for > 0.0 else TEAL, 0.3)
 	hero(pose, frame, hero_at, tilt, false, 0.62 if safe_for > 0.0 else 1.0)
 	if safe_for > 0.0:
