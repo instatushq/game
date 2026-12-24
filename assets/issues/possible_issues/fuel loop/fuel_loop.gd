@@ -10,6 +10,8 @@ const LINE_LENGTH: int = 150
 const LINE_STEP: float = 5.0
 const TOUCH: float = 10.0
 const TURN: float = 8.0
+const EDGE_ZONE: float = 60.0
+const EDGE_PULL: float = 45.0
 const SKY_SHADER := preload("res://assets/issues/possible_issues/fuel loop/whirlpool_sky.gdshader")
 const MAX_WHIRLS: int = 3
 const WHIRL_LIMIT: float = 120.0
@@ -124,12 +126,18 @@ func _ride_current(delta: float) -> void:
 	for thing in gems + rocks + whirls:
 		thing.at += _current(thing.at) * delta
 
+## The mouse rarely touches the very edge, so near it he aims past the pointer and slips out of the frame.
+func _aim() -> Vector2:
+	var before := (Vector2.ONE * EDGE_ZONE - pointer).max(Vector2.ZERO)
+	var after := (pointer - size + Vector2.ONE * EDGE_ZONE).max(Vector2.ZERO)
+	return pointer + (after - before) * EDGE_PULL / EDGE_ZONE
+
 func _fly(delta: float) -> void:
-	var wanted := (pointer - hero_at).angle()
+	var wanted := (_aim() - hero_at).angle()
 	heading += clampf(angle_difference(heading, wanted) * 14.0, -TURN, TURN) * delta
 	var pace: float = by_level([182, 194, 206, 218]) + played / duration * 24.0
 	hero_at += Vector2.from_angle(heading) * pace * delta
-	hero_at = hero_at.clamp(Vector2(8, 4), size - Vector2(4, 14))
+	hero_at = hero_at.clamp(Vector2(4, 2), size - Vector2(2, 12))
 	if line.is_empty() or line[-1].distance_to(hero_at) > LINE_STEP:
 		line.append(hero_at)
 		if line.size() > LINE_LENGTH:
