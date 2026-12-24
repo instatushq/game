@@ -2,6 +2,7 @@ class_name MiniGame extends Node2D
 
 const SCREEN_HEIGHT: int = 373
 const HINT_WIDTH: float = 176.0
+const GOOD_ROUND: float = 2.0
 const CELL := Vector2(118, 91)
 const HERO_OFFSET := Vector2(-31, -36)
 const TEAL := Color("38e0c8")
@@ -78,6 +79,9 @@ var hurt_for: float = 0.0
 var shake: float = 0.0
 var view_x: float = 0.0
 var level: int = 0
+var power_won: int = 0
+var power_lost: int = 0
+var did_well: bool = false
 var holding: bool = false
 var pointer: Vector2 = Vector2.ZERO
 
@@ -143,8 +147,11 @@ func _finish() -> void:
 		return
 	phase = Phase.FINISHED
 	holding = false
-	sound("finish")
 	on_finish()
+	did_well = power_won > 0 and power_won >= power_lost * GOOD_ROUND
+	if did_well:
+		sound("finish")
+		on_good_finish()
 
 func _fit_screen() -> void:
 	var window := get_viewport_rect().size
@@ -175,7 +182,7 @@ func advance(delta: float) -> void:
 	_move_effects(delta)
 	if phase == Phase.FINISHED:
 		finished_for += delta
-		if finished_for > 1.2:
+		if finished_for > (1.2 if did_well else 0.6):
 			phase = Phase.CLOSED
 			issue.issue_resolved.emit()
 		return
@@ -207,6 +214,7 @@ func release() -> void:
 	on_release()
 
 func reward(power: int, at: Vector2) -> void:
+	power_won += power
 	issue.hp_revive_per_issue_segment = power
 	issue.on_issue_segment_success()
 	for i in mini(power, 5):
@@ -216,6 +224,7 @@ func mistake(at: Vector2, protection: float = 1.6) -> void:
 	safe_for = protection
 	hurt_for = 0.35
 	shake = 1.0
+	power_lost += mistake_cost
 	issue.hp_loss_per_issue_segment_failed = mistake_cost
 	issue.on_issue_segment_failed()
 	_signs.append({"texture": MINUS, "at": at + Vector2(-42, -40), "age": 0.0})
@@ -240,6 +249,7 @@ func play(_delta: float) -> void: pass
 func on_press() -> void: pass
 func on_release() -> void: pass
 func on_finish() -> void: pass
+func on_good_finish() -> void: pass
 func paint() -> void: pass
 
 func sparks(at: Vector2, count: int, colors: Array, reach: float) -> void:
@@ -393,7 +403,14 @@ func words(text: String, at: Vector2, color: Color, centered: bool = false) -> v
 	_canvas.draw_set_transform(Vector2.ZERO)
 
 func finished_message(at: Vector2) -> void:
-	words("Fixed!", to_screen(at) + Vector2(0, 84), LIGHT_TEAL, true)
+	var place := to_screen(at) + Vector2(0, 84)
+	if place.y > size.y - 12:
+		place.y -= 136
+	place.x = clampf(place.x, 40, size.x - 40)
+	words("Fixed!", place, LIGHT_TEAL, true)
+
+func celebrating() -> bool:
+	return phase == Phase.FINISHED and did_well
 
 func celebrate(at: Vector2) -> void:
 	for offset in [Vector2(-64, -14), Vector2(-46, -46), Vector2(62, -40), Vector2(80, -6), Vector2(-58, 32), Vector2(72, 36)]:

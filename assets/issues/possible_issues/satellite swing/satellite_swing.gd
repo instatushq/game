@@ -4,7 +4,8 @@ const SATELLITES := preload("res://assets/issues/possible_issues/shared/sprites/
 const SATELLITE_GLOWS: Array[Color] = [Color("4f9dff"), Color("ff5fae"), Color("ffb52e"), Color("8f5bff"), Color("8fd92b"), Color("6a74e6"), Color("9fd0ff")]
 const SATELLITE_PACES: Array[float] = [6.0, 3.0, 3.0, 4.0, 5.0, 8.0, 6.0]
 const SATELLITE_FRAMES: int = 8
-const DRIFT: float = 8.0
+const DRIFT: float = 16.0
+const HELD_DRIFT: float = 0.35
 const FIRE_WALL := preload("res://assets/issues/possible_issues/shared/sprites/fire_wall.png")
 const BLUE_BARREL := preload("res://assets/issues/possible_issues/barrel invader/barrels/slot/holo1.png")
 const RED_BARREL := preload("res://assets/issues/possible_issues/barrel invader/barrels/tnt/tnt barrels.png")
@@ -192,7 +193,7 @@ func _add_satellite(at: Vector2) -> void:
 	var design := randi() % SATELLITE_GLOWS.size()
 	if not satellites.is_empty() and design == satellite_looks[satellites[-1]].design:
 		design = (design + 1) % SATELLITE_GLOWS.size()
-	satellite_looks[at] = {"design": design, "start": randf() * 8.0, "period": randf_range(4.2, 5.6), "calm": 0.0, "held": false, "hooked_for": INF, "free_for": INF}
+	satellite_looks[at] = {"design": design, "start": randf() * 8.0, "period": randf_range(2.8, 3.8), "calm": 0.0, "held": false, "hooked_for": INF, "free_for": INF}
 	satellites.append(at)
 
 func _move_satellites(delta: float) -> void:
@@ -204,12 +205,12 @@ func _move_satellites(delta: float) -> void:
 		if held != look.held:
 			look.held = held
 			look["hooked_for" if held else "free_for"] = 0.0
-		look.calm = move_toward(look.calm, 1.0 if held else 0.0, delta / (0.25 if held else 0.8))
+		look.calm = move_toward(look.calm, 1.0 if held else 0.0, delta / 0.6)
 
-## Only the drawing moves; hooking and swinging use the resting place, so the swing stays steady.
+## Only the drawing floats; hooking and swinging use the resting place, so the swing stays steady.
 func _drawn_at(satellite: Vector2) -> Vector2:
 	var look := satellite_looks[satellite]
-	var offset: float = sin((clock + look.start) / look.period * TAU) * DRIFT * (1.0 - smoothstep(0.0, 1.0, look.calm))
+	var offset: float = sin((clock + look.start) / look.period * TAU) * DRIFT * lerpf(1.0, HELD_DRIFT, smoothstep(0.0, 1.0, look.calm))
 	if look.hooked_for < 0.7:
 		offset += sin(PI * sqrt(look.hooked_for / 0.7)) * 5.0
 	if look.free_for < 0.5:
@@ -222,7 +223,7 @@ func _add_barrel(at: Vector2, red: bool) -> void:
 			return
 	barrels.append({"at": at, "red": red, "gone": false, "seed": randf() * TAU})
 
-func on_finish() -> void:
+func on_good_finish() -> void:
 	if not hooked:
 		var closest := satellites[0]
 		for satellite in satellites:
@@ -234,7 +235,7 @@ func on_finish() -> void:
 	celebrate(hero_at)
 
 func paint() -> void:
-	var done := phase == Phase.FINISHED
+	var done := celebrating()
 	if not done:
 		_paint_wall()
 	var next := Vector2.INF if hooked or done else _next_satellite()

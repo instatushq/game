@@ -262,6 +262,8 @@ func _move_fires(delta: float) -> void:
 func on_finish() -> void:
 	dashing = false
 	fires.clear()
+
+func on_good_finish() -> void:
 	celebrate(hero_at)
 
 func paint() -> void:
@@ -308,7 +310,7 @@ func _paint_streak(streak: Dictionary) -> void:
 		_canvas.draw_polygon([streak.from + side, streak.to + side, streak.to - side, streak.from - side], [clear, full, full, clear])
 
 func _paint_hero() -> void:
-	if phase == Phase.FINISHED:
+	if celebrating():
 		glow(hero_at, 90, TEAL, 0.45)
 		hero("up", 4, hero_at)
 		finished_message(hero_at)

@@ -10,7 +10,6 @@ const LINE_LENGTH: int = 150
 const LINE_STEP: float = 5.0
 const TOUCH: float = 10.0
 const TURN: float = 8.0
-const EDGE_SLIP := Vector2(14, 14)
 const SKY_SHADER := preload("res://assets/issues/possible_issues/fuel loop/whirlpool_sky.gdshader")
 const MAX_WHIRLS: int = 3
 const WHIRL_LIMIT: float = 120.0
@@ -130,13 +129,7 @@ func _fly(delta: float) -> void:
 	heading += clampf(angle_difference(heading, wanted) * 14.0, -TURN, TURN) * delta
 	var pace: float = by_level([182, 194, 206, 218]) + played / duration * 24.0
 	hero_at += Vector2.from_angle(heading) * pace * delta
-	var low := Vector2(26, 34) - EDGE_SLIP
-	var high := size - Vector2(26, 30) + EDGE_SLIP
-	if hero_at.x < low.x or hero_at.x > high.x:
-		heading = PI - heading
-	if hero_at.y < low.y or hero_at.y > high.y:
-		heading = -heading
-	hero_at = hero_at.clamp(low, high)
+	hero_at = hero_at.clamp(Vector2(8, 4), size - Vector2(4, 14))
 	if line.is_empty() or line[-1].distance_to(hero_at) > LINE_STEP:
 		line.append(hero_at)
 		if line.size() > LINE_LENGTH:
@@ -343,6 +336,8 @@ func on_finish() -> void:
 		if not whirl.closing:
 			whirl.swallowed += whirl.gems.size()
 			_pay(whirl)
+
+func on_good_finish() -> void:
 	celebrate(hero_at)
 
 func paint_sky() -> void:
@@ -459,7 +454,7 @@ func _paint_rope(points: PackedVector2Array, strength: float, fade_in: bool = fa
 		_canvas.draw_polyline_colors(points, colors, band[0])
 
 func _paint_hero() -> void:
-	if phase == Phase.FINISHED:
+	if celebrating():
 		glow(hero_at, 90, TEAL, 0.45)
 		hero("up", 4, hero_at)
 		finished_message(hero_at)
