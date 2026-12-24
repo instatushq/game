@@ -12,6 +12,9 @@ const TOUCH: float = 10.0
 const TURN: float = 8.0
 const EDGE_ZONE: float = 60.0
 const EDGE_PULL: float = 45.0
+const SWEEP_PACE: float = 290.0
+const EDGE_CATCH: float = 24.0
+const SWEEP_TURN: float = 7.0
 const SKY_SHADER := preload("res://assets/issues/possible_issues/fuel loop/whirlpool_sky.gdshader")
 const MAX_WHIRLS: int = 3
 const WHIRL_LIMIT: float = 120.0
@@ -32,6 +35,10 @@ var whirls: Array[Dictionary] = []
 var streaks: Array[Dictionary] = []
 var stars: Array[Dictionary] = []
 var turn: float = 0.0
+var sweep: float = 0.0
+var is_swept: bool = false
+var is_sheltered: bool = false
+var steered_for: float = INF
 var start_at: Vector2
 var hint_at: Vector2
 var hint_radius: float = 84.0
@@ -40,6 +47,7 @@ var pointer_was: Vector2 = Vector2.INF
 
 func _ready() -> void:
 	super()
+	good_round = 1.5
 	var material := ShaderMaterial.new()
 	material.shader = SKY_SHADER
 	material.set_shader_parameter("sky", SKY)
@@ -86,9 +94,10 @@ func _current(at: Vector2) -> Vector2:
 	return Vector2(-offset.y * stretch, offset.x / stretch) * _turning(offset.length())
 
 func _turn_sky(delta: float) -> void:
-	turn += 0.42 * _spin() * delta
+	var surge := 1.0 + sweep
+	turn += 0.42 * _spin() * surge * delta
 	for streak in streaks:
-		streak.angle += _turning(streak.far * size.length() / 2.0) * delta
+		streak.angle += _turning(streak.far * size.length() / 2.0) * surge * delta
 
 func idle(delta: float) -> void:
 	_turn_sky(delta)
@@ -133,16 +142,40 @@ func _aim() -> Vector2:
 	return pointer + (after - before) * EDGE_PULL / EDGE_ZONE
 
 func _fly(delta: float) -> void:
-	var wanted := (_aim() - hero_at).angle()
-	heading += clampf(angle_difference(heading, wanted) * 14.0, -TURN, TURN) * delta
+	_catch(delta)
+	if is_swept:
+		_follow_swirl(delta)
+	else:
+		var wanted := (_aim() - hero_at).angle()
+		heading += clampf(angle_difference(heading, wanted) * 14.0, -TURN, TURN) * (1.0 - sweep) * delta
 	var pace: float = by_level([182, 194, 206, 218]) + played / duration * 24.0
-	hero_at += Vector2.from_angle(heading) * pace * delta
-	hero_at = hero_at.clamp(Vector2(4, 2), size - Vector2(2, 12))
+	pace = lerpf(pace, SWEEP_PACE, sweep)
+	hero_at = (hero_at + Vector2.from_angle(heading) * pace * delta).clamp(Vector2(-10, -10), size + Vector2(10, 4))
 	if line.is_empty() or line[-1].distance_to(hero_at) > LINE_STEP:
 		line.append(hero_at)
 		if line.size() > LINE_LENGTH:
 			line.remove_at(0)
 		_try_closing()
+
+func _catch(delta: float) -> void:
+	var offset := (hero_at - _middle()) / (size / 2.0)
+	if is_swept and offset.length() < 0.5:
+		is_swept = false
+		steered_for = 0.0
+	elif not is_swept and not Rect2(Vector2.ONE * EDGE_CATCH, size - Vector2.ONE * EDGE_CATCH * 2.0).has_point(hero_at):
+		is_swept = true
+		is_sheltered = steered_for > 3.0
+		sound("move", 0.5, -8.0)
+	if not is_swept:
+		steered_for += delta
+	sweep = move_toward(sweep, 1.0 if is_swept else 0.0, delta / (0.5 if is_swept else 0.35))
+
+## He turns the way the whirlpool spins, even when that is the longer way round, so it carries him instead of bouncing him.
+func _follow_swirl(delta: float) -> void:
+	var inward := (_middle() - hero_at).normalized()
+	var flow := (inward + inward.rotated(-PI / 2.0) * 0.8).angle()
+	var difference := wrapf(flow - heading, -PI * 0.6, PI * 1.4)
+	heading += clampf(difference * 14.0, -SWEEP_TURN, SWEEP_TURN) * delta
 
 func _try_closing() -> void:
 	var last := line.size() - 1
@@ -310,7 +343,7 @@ func _drift(delta: float) -> void:
 		moving.at += moving.speed * delta
 		if not Rect2(Vector2(-70, -70), size + Vector2(140, 140)).has_point(moving.at):
 			moving.gone = true
-		if safe_for <= 0.0 and moving.at.distance_to(hero_at + Vector2(0, 6)) < 32.0:
+		if safe_for <= 0.0 and not (is_swept and is_sheltered) and moving.at.distance_to(hero_at + Vector2(0, 6)) < 32.0:
 			_burn(moving)
 		else:
 			_cut_line(moving.at)

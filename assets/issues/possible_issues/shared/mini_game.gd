@@ -2,7 +2,6 @@ class_name MiniGame extends Node2D
 
 const SCREEN_HEIGHT: int = 373
 const HINT_WIDTH: float = 176.0
-const GOOD_ROUND: float = 2.0
 const CELL := Vector2(118, 91)
 const HERO_OFFSET := Vector2(-31, -36)
 const TEAL := Color("38e0c8")
@@ -82,6 +81,7 @@ var level: int = 0
 var power_won: int = 0
 var power_lost: int = 0
 var did_well: bool = false
+var good_round: float = 2.0
 var holding: bool = false
 var pointer: Vector2 = Vector2.ZERO
 
@@ -148,7 +148,7 @@ func _finish() -> void:
 	phase = Phase.FINISHED
 	holding = false
 	on_finish()
-	did_well = power_won > 0 and power_won >= power_lost * GOOD_ROUND
+	did_well = power_won > 0 and power_won >= power_lost * good_round
 	if did_well:
 		sound("finish")
 		on_good_finish()
