@@ -7,6 +7,7 @@ class_name Issue extends Node2D
 @export var spawn_position: Vector2 = Vector2(5000, 5000)
 @export var hide_vignette: bool = false
 @export var allow_abort: bool = true
+@export var uses_mouse: bool = false
 @export_range(-1, 10) var hp_revive_per_issue_segment: int = 2
 @export_range(0, 10) var hp_loss_per_issue_segment_failed: int = 2
 @export_range(0, 10) var max_issue_segment_count: int = 10

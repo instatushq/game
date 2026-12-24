@@ -1,0 +1,21 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" uid="uid://5xn2u6ui2yf" path="res://assets/issues/issue.gd" id="1_issue"]
+[ext_resource type="Script" path="res://assets/issues/possible_issues/satellite swing/satellite_swing.gd" id="2_game"]
+[ext_resource type="PackedScene" uid="uid://byp1l7l26b54t" path="res://assets/issues/issue countdown.tscn" id="3_countdown"]
+
+[node name="satellite swing" type="Node2D"]
+script = ExtResource("1_issue")
+hide_vignette = true
+uses_mouse = true
+hp_revive_per_issue_segment = 4
+hp_loss_per_issue_segment_failed = 4
+
+[node name="Game" type="Node2D" parent="."]
+script = ExtResource("2_game")
+duration = 45.0
+nebula_offset = Vector2(-220, -115)
+
+[node name="Camera2D" type="Camera2D" parent="."]
+
+[node name="Countdown" parent="." instance=ExtResource("3_countdown")]

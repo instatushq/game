@@ -5,6 +5,7 @@ signal on_emotionally_triggering_event(event_type: EMOTIONALLY_TRIGGER_EVENT, he
 
 @export var score_for_complete_bar: int = 500
 @export var xp_score_color_flash: Color = Color.WHITE
+@export var mouse_controls: SpriteFrames
 @export_range(0, 1.5) var healing_animation_length_seconds: float = 1.5
 @onready var HUD_MAIN_CONTAINER: AnimatedTextureRect = $HUDUI
 @onready var HUD_HEALTH_CONTAINER: AnimatedTextureRect = $HUDHEALTH
@@ -28,6 +29,7 @@ signal on_emotionally_triggering_event(event_type: EMOTIONALLY_TRIGGER_EVENT, he
 @onready var emotion_sprite: AnimatedTextureRect = $HUDUI/Emotion
 @onready var controls_animated_texture: AnimatedTextureRect = $Controls
 @onready var controls_issue_animated_texture: AnimatedTextureRect = $ControlsIssue
+@onready var keyboard_controls: SpriteFrames = controls_issue_animated_texture.sprites
 @onready var vhs_effect: AnimationPlayer = $VHS/NoiseAnimation
 @onready var speech_bubble_sound: AudioStreamPlayer = $E_N_Stat
 
@@ -163,6 +165,11 @@ func _ready():
 	game_manager.on_solving_puzzle_changed.connect(func(is_solving_puzzle: bool) -> void:
 		_toggle_hud_health_visible(is_solving_puzzle)
 		_toggle_controls_issue_visible(is_solving_puzzle)
+	)
+
+	game_manager.on_open_issue.connect(func(issue: Issue) -> void:
+		controls_issue_animated_texture.sprites = mouse_controls if issue.uses_mouse else keyboard_controls
+		controls_issue_animated_texture.play('muted' if is_force_mute else 'audible')
 	)
 
 	_toggle_hud_health_visible(false)

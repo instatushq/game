@@ -1,4 +1,4 @@
-[gd_scene load_steps=114 format=3 uid="uid://cqcmv5b3uo3sc"]
+[gd_scene load_steps=118 format=3 uid="uid://cqcmv5b3uo3sc"]
 
 [ext_resource type="Script" uid="uid://dk8cgmg1qnahw" path="res://assets/HUD/hud.gd" id="1_lbn2g"]
 [ext_resource type="FontFile" uid="uid://bxyhcqr4at0jk" path="res://fonts/munro-small.ttf" id="3_y0j1j"]
@@ -22,6 +22,7 @@
 [ext_resource type="AudioStream" uid="uid://ds8dhq6grw34b" path="res://assets/audio/FX/electricity.ogg" id="17_1gu38"]
 [ext_resource type="AudioStream" uid="uid://bfu1c7j4w1i3g" path="res://assets/audio/FX/mascot speech.ogg" id="17_6k1te"]
 [ext_resource type="Texture2D" uid="uid://igi2ivbo2ggt" path="res://assets/HUD/issue controls.png" id="17_aoaac"]
+[ext_resource type="Texture2D" path="res://assets/HUD/issue controls mouse.png" id="18_mouse"]
 [ext_resource type="Texture2D" uid="uid://bcqp5gcuxfbso" path="res://assets/HUD/health decline sign.png" id="17_dufh6"]
 [ext_resource type="Texture2D" uid="uid://cjw5pal7iimab" path="res://assets/HUD/small health glow.png" id="17_xeqip"]
 [ext_resource type="Texture2D" uid="uid://bpfkywwlvfew" path="res://assets/HUD/small red health glow.png" id="20_dad8v"]
@@ -609,6 +610,33 @@ animations = [{
 "speed": 5.0
 }]
 
+[sub_resource type="AtlasTexture" id="AtlasTexture_mouse1"]
+atlas = ExtResource("18_mouse")
+region = Rect2(0, 0, 91, 31)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_mouse2"]
+atlas = ExtResource("18_mouse")
+region = Rect2(91, 0, 91, 31)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_mouse"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_mouse1")
+}],
+"loop": true,
+"name": &"audible",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_mouse2")
+}],
+"loop": true,
+"name": &"muted",
+"speed": 5.0
+}]
+
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_13aas"]
 shader = ExtResource("9_13aas")
 shader_parameter/shake = 0.0
@@ -892,6 +920,7 @@ _data = {
 script = ExtResource("1_lbn2g")
 score_for_complete_bar = 1000
 xp_score_color_flash = Color(0.627883, 0.866017, 0.998356, 1)
+mouse_controls = SubResource("SpriteFrames_mouse")
 
 [node name="HUDUI" type="TextureRect" parent="."]
 anchors_preset = 2
