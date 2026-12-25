@@ -43,12 +43,11 @@ body {
 	flex-direction: column;
 	justify-content: center;
 	align-items: center;
-	visibility: hidden;
 }
 
 #status-splash {
 	max-height: 100%;
-	max-width: 100%;
+	max-width: calc(100% - 40px);
 	margin: auto;
 }
 
@@ -101,23 +100,26 @@ body {
 		</canvas>
 
 		<noscript>
+			<style>#status { display: none; }</style>
 			Your browser does not support JavaScript.
 		</noscript>
 
 		<div id="status">
-			<img id="status-splash" class="show-image--true fullsize--false use-filter--false" src="index.png" alt="">
+			<img id="status-splash" class="show-image--true fullsize--false use-filter--false" src="index.png" alt="Epilepsy warning: some people may experience seizures during this game" fetchpriority="high">
 			<progress id="status-progress"></progress>
 			<div id="status-notice"></div>
 		</div>
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":1334016,"index.wasm":25205232},"focusCanvas":true,"gdextensionLibs":[]};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":1346288,"index.wasm":25205232},"focusCanvas":true,"gdextensionLibs":[]};
 const GODOT_THREADS_ENABLED = false;
+const WARNING_MIN_MS = 2000;
 const engine = new Engine(GODOT_CONFIG);
 
 (function () {
 	const statusOverlay = document.getElementById('status');
+	const statusSplash = document.getElementById('status-splash');
 	const statusProgress = document.getElementById('status-progress');
 	const statusNotice = document.getElementById('status-notice');
 
@@ -133,10 +135,16 @@ const engine = new Engine(GODOT_CONFIG);
 			initializing = false;
 			return;
 		}
-		statusOverlay.style.visibility = 'visible';
 		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
 		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
 		statusMode = mode;
+	}
+
+	function waitForWarning() {
+		const wait = () => new Promise((resolve) => {
+			setTimeout(resolve, WARNING_MIN_MS);
+		});
+		return statusSplash.decode().then(wait, () => {});
 	}
 
 	function setStatusNotice(text) {
@@ -200,6 +208,7 @@ const engine = new Engine(GODOT_CONFIG);
 		}
 	} else {
 		setStatusMode('progress');
+		const warningRead = waitForWarning();
 		engine.startGame({
 			'onProgress': function (current, total) {
 				if (current > 0 && total > 0) {
@@ -210,7 +219,7 @@ const engine = new Engine(GODOT_CONFIG);
 					statusProgress.removeAttribute('max');
 				}
 			},
-		}).then(() => {
+		}).then(() => warningRead).then(() => {
 			setStatusMode('hidden');
 		}, displayFailureNotice);
 	}
