@@ -13,16 +13,17 @@ config_version=5
 config/name="Instatus Inspace"
 config/description="Strap in and help our slightly-overwhelmed astronaut fix the bizarre hazards popping up across the spaceship."
 config/version="1.0"
-run/main_scene="uid://bb7w71gk4ysxt"
+run/main_scene="uid://e3terh5nct76"
 config/features=PackedStringArray("4.4", "GL Compatibility")
 boot_splash/bg_color=Color(0, 0, 0, 1)
 boot_splash/fullsize=false
 boot_splash/use_filter=false
-boot_splash/image="uid://cp1qj3lyoacho"
+boot_splash/image="uid://cewyd85nbbq82"
 config/icon="uid://cp1qj3lyoacho"
 
 [autoload]
 
+Later="*res://assets/later/later.tscn"
 Music="*res://assets/audio/music.tscn"
 Stats="*res://assets/globals/game stats.tscn"
 VolumeManager="*res://assets/volume manager/volume manager.gd"

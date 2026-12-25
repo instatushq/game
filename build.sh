@@ -3,6 +3,8 @@
 mkdir -p build
 [ ! -f build/.gdignore ] && touch build/.gdignore
 godot --headless --export-release "WebGL" build/index.html
+godot --headless --export-patch "Mini games" build/games.pck --patches build/index.pck
+godot --headless --export-patch "Music" build/music.pck --patches build/index.pck,build/games.pck
 mkdir -p build/game
 cp -r build/* build/game/
 rm -rf build/game/game
