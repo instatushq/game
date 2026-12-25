@@ -172,6 +172,7 @@ how_to = "Pick the same colors"
 seconds = 15
 power = 10
 shows_power_notes = true
+track = "color-match"
 
 [node name="CanvasLayer" type="Node2D" parent="."]
 

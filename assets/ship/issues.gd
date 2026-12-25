@@ -82,6 +82,7 @@ func _generate_random_issue(zone: IssueArea2D) -> void:
 	issues_randomizer.step_randomizer(random_issue_index)
 	var issue_instance: Issue = Later.mini_games[random_issue_index].instantiate()
 	issue_instance.game_manager = game_manager
+	game_manager.game_track.prepare(issue_instance.track)
 	get_tree().current_scene.add_child(issue_instance)
 	issue_instance.issue_resolved.connect(_on_issue_resolved.bind(zone, issue_instance))
 	issue_instance.issue_failed.connect(_on_issue_failed.bind(zone, issue_instance))

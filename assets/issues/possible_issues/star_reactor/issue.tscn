@@ -237,6 +237,7 @@ how_to = "Repeat the pattern"
 seconds = 20
 power = 15
 shows_power_notes = true
+track = "star-reactor"
 spawn_position = Vector2(-5000, -5000)
 
 [node name="ColorRect" type="ColorRect" parent="."]

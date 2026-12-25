@@ -53,6 +53,7 @@ title = "Barrel invader"
 how_to = "Shoot the barrels"
 seconds = 60
 power = 30
+track = "barrel-invader"
 spawn_position = Vector2(0, 0)
 hide_vignette = true
 hp_revive_per_issue_segment = 4

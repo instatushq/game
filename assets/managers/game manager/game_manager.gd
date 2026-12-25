@@ -41,6 +41,7 @@ var is_meteor_herd_active: bool = false
 @export var score_increment_amount: int = 1
 @export var play_music: bool = false
 @onready var music: AudioStreamPlayer = Music
+@onready var game_track: GameTrack = Music.get_node("GameTrack")
 @onready var game_stats: GameStats = Stats
 @onready var transition_screen: TransitionScreen = %"Transition Screen"
 @onready var difficulty_manager: DifficultyOrganizer = DifficultyManager
@@ -87,12 +88,18 @@ func reward_fix(did_well: bool) -> int:
 
 func _on_open_issue(issue: Issue) -> void:
 	opened_issue = issue
+	if not issue.track.is_empty():
+		game_track.start(issue.track)
 	if issue.hide_vignette:
 		post_processing.toggle_vignette(false)
 
 func _on_close_issue(_issue: Issue) -> void:
 	opened_issue = null
+	game_track.finish()
 	post_processing.toggle_vignette(true)
+
+func _exit_tree() -> void:
+	game_track.finish_now()
 
 func _on_score_timer_timeout() -> void:
 	if not Later.are_mini_games_ready() or is_power_waiting(): return
@@ -137,6 +144,8 @@ func _on_readings_change(_old_value: float, new_value: float) -> void:
 	if is_dead_already and new_value > 0:
 		death_timer.stop()
 		is_dead_already = false
+		if opened_issue != null:
+			game_track.start(opened_issue.track)
 
 	if new_value <= 0 and not is_dead_already:
 		is_dead_already = true
@@ -148,4 +157,5 @@ func _switch_to_game_over() -> void:
 	,TransitionScreen.TransitionPoint.MIDDLE)
 
 func _on_astronaut_death() -> void:
+	game_track.finish()
 	death_timer.start()

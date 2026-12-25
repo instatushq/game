@@ -8,6 +8,7 @@ const RESULT_TIME: float = 1.7
 @export var seconds: int = 45
 @export_range(0, 100) var power: int = 25
 @export var shows_power_notes: bool = false
+@export var track: String = ""
 
 @export var default_visibility: bool = false
 @export var spawn_position: Vector2 = Vector2(5000, 5000)

@@ -10,6 +10,7 @@ title = "Fuel loop"
 how_to = "Circle the crystals"
 seconds = 60
 power = 30
+track = "fuel-loop"
 hide_vignette = true
 uses_mouse = true
 hp_revive_per_issue_segment = 5

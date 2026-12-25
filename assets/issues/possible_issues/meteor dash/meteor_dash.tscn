@@ -10,6 +10,7 @@ title = "Meteor dash"
 how_to = "Dash through the rocks"
 seconds = 45
 power = 25
+track = "meteor-dash"
 hide_vignette = true
 uses_mouse = true
 hp_revive_per_issue_segment = 1
