@@ -61,9 +61,9 @@ float lanes_between(float lane, float other) {
 }
 
 float behind_hud() {
-	float clock = smoothstep(90.0, 30.0, length((place - vec2(screen.x / 2.0, 14.0)) * vec2(1.0, 1.6)));
-	float keys = smoothstep(130.0, 50.0, length((place - screen + vec2(54.0, 18.0)) * vec2(1.0, 1.6)));
-	float gauge = smoothstep(110.0, 50.0, length(place - vec2(30.0, screen.y - 60.0)));
+	float clock = 1.0 - smoothstep(30.0, 90.0, length((place - vec2(screen.x / 2.0, 14.0)) * vec2(1.0, 1.6)));
+	float keys = 1.0 - smoothstep(50.0, 130.0, length((place - screen + vec2(54.0, 18.0)) * vec2(1.0, 1.6)));
+	float gauge = 1.0 - smoothstep(50.0, 110.0, length(place - vec2(30.0, screen.y - 60.0)));
 	return max(clock, max(keys, gauge));
 }
 
