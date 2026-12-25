@@ -71,6 +71,7 @@ func _on_close_issue(_issue: Issue) -> void:
 	post_processing.toggle_vignette(true)
 
 func _on_score_timer_timeout() -> void:
+	if not Later.are_mini_games_ready(): return
 	increaseScore()
 
 func increaseScore(amount: int = score_increment_amount):
@@ -104,6 +105,7 @@ func _switch_to_astronaut() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
 func _on_ship_damage_timer_timeout() -> void:
+	if not Later.are_mini_games_ready(): return
 	ship_health.decrease_health(randi_range(2, 4))
 
 func _on_readings_change(_old_value: float, new_value: float) -> void:

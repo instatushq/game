@@ -38,11 +38,11 @@ func _on_pack_fetched(args: Array) -> void:
 		_fetch_next_pack()
 		return
 	pack_loaded.emit()
+	if _next_pack == 0:
+		_load_mini_games()
 	_next_pack += 1
 	if _next_pack < PACKS.size():
 		_fetch_next_pack()
-	if mini_games.is_empty():
-		_load_mini_games()
 
 func _add_pack(buffer: JavaScriptObject) -> bool:
 	if buffer == null:
