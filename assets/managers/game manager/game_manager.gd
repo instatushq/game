@@ -56,7 +56,7 @@ func _ready() -> void:
 		_switch_to_game_over()
 		death_timer.queue_free()
 	)
-	music.play()
+	music.get_node("LateStream").play()
 	if not play_music:
 		AudioServer.set_bus_mute(music_bus_index, true)
 

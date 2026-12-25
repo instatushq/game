@@ -2,7 +2,6 @@ extends Node2D
 
 class_name Issues
 
-@export var possible_issues: Array[PackedScene] = []
 @export var notification_icon_scene: PackedScene
 var possible_zones: Array = []
 
@@ -37,8 +36,8 @@ func _ready() -> void:
 		zone.connect("body_exited", Callable(self, "_on_area_exited").bind(zone))
 
 	var possible_issues_weights: Array[float] = []
-	for index in possible_issues.size():
-		possible_issues_weights.append(1.0 if index == possible_issues.size() - 1 else 0.0)
+	for index in Later.mini_game_paths.size():
+		possible_issues_weights.append(1.0 if index == Later.mini_game_paths.size() - 1 else 0.0)
 
 	issues_randomizer.init_weights_with_weights(possible_issues_weights)
 
@@ -78,7 +77,7 @@ func _get_random_issueless_zone() -> IssueArea2D:
 func _generate_random_issue(zone: IssueArea2D) -> void:
 	var random_issue_index = issues_randomizer.get_random_index()
 	issues_randomizer.step_randomizer(random_issue_index)
-	var random_issue = possible_issues[random_issue_index]
+	var random_issue = Later.mini_games[random_issue_index]
 	var issue_instance: Issue = random_issue.instantiate()
 	issue_instance.game_manager = game_manager
 	var root_scene_node: Node = get_tree().current_scene
@@ -99,6 +98,7 @@ func _generate_random_issue(zone: IssueArea2D) -> void:
 		difficulty_manager.increase_difficulty()
 
 func _on_timer_timeout() -> void:
+	if not Later.are_mini_games_ready(): return
 	var random_chance = randi_range(0, 100)
 	if random_chance < chance_of_issues:
 		var random_zone = _get_random_issueless_zone()

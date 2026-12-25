@@ -82,7 +82,7 @@ func _on_press_main_menu() -> void:
 	var tween = create_tween()
 	tween.tween_property(music, "volume_db", -80.0, 0.4)  # Fade to silence over 0.5 seconds
 	await tween.finished
-	music.stop()
+	music.get_node("LateStream").stop()
 	music.volume_db = music_volume
 
 func _on_save_score_pressed() -> void:
