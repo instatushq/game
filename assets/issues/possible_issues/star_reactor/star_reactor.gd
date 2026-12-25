@@ -29,14 +29,14 @@ var mistakes: int = 0
 var canAcceptInput: bool = false
 var isShowingSequence: bool = false
 
-const TO_REMEMBER = Color("#38e0c8")
-const REMEMBERED = Color("#35d97a")
-const TO_COME = Color("#31498c")
-const WATCH_TEXT = Color("#d9f2ff")
-const SHOWING = Color("dffff8")
+const TO_REMEMBER = Color("#00b093")
+const REMEMBERED = Color("#25e9b4")
+const TO_COME = Color("#0a4ca0")
+const WATCH_TEXT = Color("#cbdbfc")
+const SHOWING = Color("f7f8f8")
 const TEXT_LIGHT := Color(1.4, 1.4, 1.4)
-const RIGHT_TEXT = Color("#7dffb0")
-const WRONG_TEXT = Color("#ff8a96")
+const RIGHT_TEXT = Color("#25e9b4")
+const WRONG_TEXT = Color("#ff9a8c")
 
 var buttons_pitches: Array[float] = [.75, .7, .65, .6, .55, .5, .45, .4, .35, .3]
 
@@ -168,7 +168,7 @@ func _draw_signs(signs: Signs) -> void:
 	for i in pressed_count:
 		if correctSequence.find(correctSequence[i], i + 1) in range(i + 1, pressed_count):
 			continue
-		signs.ink.words_centered(str(i + 1), _place_of(i) + Vector2(0.5, 5), Color("062414"), 2.0)
+		signs.ink.words_centered(str(i + 1), _place_of(i) + Vector2(0.5, 5), Color("05433f"), 2.0)
 
 func _on_background_animation_ending(animation_name: String) -> void:
 	if animation_name == "intro":

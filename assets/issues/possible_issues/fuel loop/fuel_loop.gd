@@ -53,8 +53,6 @@ func _ready() -> void:
 	good_round = 1.5
 	var material := ShaderMaterial.new()
 	material.shader = SKY_SHADER
-	material.set_shader_parameter("sky", SKY)
-	material.set_shader_parameter("nebula", NEBULA)
 	_sky.material = material
 	_viewport.add_child(_sky)
 	_viewport.move_child(_sky, 0)
@@ -76,9 +74,9 @@ func setup() -> void:
 		{"at": _around(206, -0.75), "turn": -0.7, "kind": 3},
 	]
 	for i in 100:
-		streaks.append({"far": randf(), "angle": randf() * TAU, "length": randf_range(0.03, 0.1), "strength": randf_range(0.12, 0.38), "color": [Color("8fb4ff"), Color.WHITE, Color("7fe9e0")][i % 3]})
-	for i in 80:
-		stars.append({"far": sqrt(randf()), "angle": randf() * TAU, "big": i % 6 == 0})
+		streaks.append({"far": randf(), "angle": randf() * TAU, "length": randf_range(0.03, 0.1), "strength": randf_range(0.12, 0.38), "color": [Color("0a4ca0"), Color("2684ce"), Color("394c62")][i % 3]})
+	for i in 60:
+		stars.append({"far": sqrt(randf()), "angle": randf() * TAU, "look": i})
 
 func _middle() -> Vector2:
 	return (size / 2.0).floor()
@@ -279,7 +277,7 @@ func _swallow(whirl: Dictionary, delta: float) -> void:
 		gem.far -= 66.0 * delta
 		if gem.far < 6.0:
 			whirl.swallowed += 1
-			sparks(whirl.at, 6, [LIGHT_TEAL, Color("2fffc8")], 26)
+			sparks(whirl.at, 6, [LIGHT_TEAL, Color("25e9b4")], 26)
 			sound("move", 1.0 + mini(whirl.swallowed, 6) * 0.12, -8.0)
 	whirl.gems = whirl.gems.filter(func(gem): return gem.far >= 6.0)
 
@@ -291,14 +289,14 @@ func _pay(whirl: Dictionary) -> void:
 	crystals += whirl.swallowed
 	reward(POWER_BY_COUNT[mini(whirl.swallowed, FULL_WHIRL)], whirl.at)
 	ring(whirl.at, 78, Color(LIGHT_TEAL, 0.55), 1.0)
-	sparks(whirl.at, 30, [Color("eafffb"), LIGHT_TEAL, Color("2fffc8")], 62)
+	sparks(whirl.at, 30, [Color("f7f8f8"), LIGHT_TEAL, Color("25e9b4")], 62)
 	sound("smash", 1.0 + mini(whirl.swallowed, 6) * 0.1)
 
 func _break_whirl(whirl: Dictionary) -> void:
 	for gem in whirl.gems:
 		var way := Vector2.from_angle(gem.angle)
 		_add_gem(whirl.at + way * maxf(gem.far, 34.0), way * 26.0)
-	sparks(whirl.at, 26, [LIGHT_TEAL, Color("ffcf3f"), Color("ff8a3f")], 46)
+	sparks(whirl.at, 26, [LIGHT_TEAL, Color("ffb547"), Color("ff4d4f")], 46)
 	sound("move", 0.6, -6.0)
 	_pay(whirl)
 
@@ -365,7 +363,7 @@ func _cut_line(at: Vector2) -> void:
 	for i in range(line.size() - 9, 0, -1):
 		if line[i].distance_to(at) > 13.0:
 			continue
-		sparks(line[i], 26, [LIGHT_TEAL, Color("ffcf3f"), Color.WHITE, Color("ff8a3f")], 46)
+		sparks(line[i], 26, [LIGHT_TEAL, Color("ffb547"), Color.WHITE, Color("ff4d4f")], 46)
 		_drop_line(line.slice(0, i + 1))
 		line = line.slice(i + 1)
 		sound("move", 0.6, -6.0)
@@ -406,10 +404,8 @@ func paint_sky() -> void:
 	_sky.material.set_shader_parameter("whirl_turns", turns)
 	for star in stars:
 		var at: Vector2 = (_middle() + Vector2.from_angle(star.angle + turn * 0.35) * star.far * size.length() / 2.0).floor()
-		_canvas.draw_rect(Rect2(at, Vector2.ONE), Color(0.6, 0.8, 1, 0.45))
-		if star.big:
-			_canvas.draw_rect(Rect2(at - Vector2(2, 0), Vector2(5, 1)), Color(0.3, 0.7, 0.8, 0.3))
-			_canvas.draw_rect(Rect2(at - Vector2(0, 2), Vector2(1, 5)), Color(0.3, 0.7, 0.8, 0.3))
+		DrawnSky.draw_star(_canvas, star.look, at)
+	paint_paths()
 	for streak in streaks:
 		_paint_streak(streak)
 
@@ -440,7 +436,7 @@ func _paint_whirl(whirl: Dictionary) -> void:
 		var zoom := lerpf(0.5, 1.0, clampf(gem.far / gem.from, 0.0, 1.0))
 		for back in [2, 1, 0]:
 			var at: Vector2 = whirl.at + Vector2.from_angle(gem.angle - back * 0.16) * (gem.far + back * 3.0)
-			var tint := Color(1.12, 1.12, 1.12) if back == 0 else Color(1, 1, 1, 0.1 * (3 - back))
+			var tint := Color.WHITE if back == 0 else Color(1, 1, 1, 0.1 * (3 - back))
 			sprite(GEMS[gem.kind], Rect2(0, 0, 64, 64), at, gem.turn - back * 0.2, tint, zoom)
 
 func paint() -> void:
@@ -451,7 +447,7 @@ func paint() -> void:
 	for shown in rocks:
 		rock(shown.kind, shown.at, shown.turn)
 	for gem in gems:
-		glow(gem.at, 24, Color("2fffc8"), 0.45)
+		glow(gem.at, 24, Color("25e9b4"), 0.45)
 		sprite(GEMS[gem.kind], Rect2(0, 0, 64, 64), gem.at, gem.turn)
 	for shown in fires:
 		fire(shown.at, shown.speed.angle(), shown.seed)
@@ -468,7 +464,7 @@ func _paint_hint() -> void:
 	if size.x < 420:
 		lines = ["Fly in a circle", "around crystals"]
 	for i in lines.size():
-		words(lines[i], Vector2(size.x / 2.0 + (24 if lines.size() > 1 else 0), size.y - 28 - (lines.size() - 1 - i) * 24), Color("d9f2ff"), true)
+		words(lines[i], Vector2(size.x / 2.0 + (24 if lines.size() > 1 else 0), size.y - 28 - (lines.size() - 1 - i) * 24), Color("cbdbfc"), true)
 
 func _demo_place(part: float) -> Vector2:
 	return hint_at + Vector2.from_angle(2.35 + 6.2 * part) * hint_radius
@@ -516,7 +512,7 @@ func _paint_line() -> void:
 	_paint_rope(points, 1.0, true)
 
 func _paint_rope(points: PackedVector2Array, strength: float, fade_in: bool = false) -> void:
-	for band in [[7.0, Color("1a8f94"), 0.45], [3.0, TEAL, 1.0], [1.0, Color("eafffb"), 1.0]]:
+	for band in [[7.0, Color("007a68"), 0.45], [3.0, TEAL, 1.0], [1.0, Color("f7f8f8"), 1.0]]:
 		var colors := PackedColorArray()
 		for i in points.size():
 			var alpha: float = band[2] * strength
@@ -532,7 +528,7 @@ func _paint_hero() -> void:
 		return
 	var left := cos(heading) < -0.05
 	var tilt := sin(heading) * 0.35 * (-1.0 if left else 1.0)
-	glow(hero_at, 46, Color("ff3b4e") if hurt_for > 0.0 else TEAL, 0.32)
+	glow(hero_at, 46, Color("ff4d4f") if hurt_for > 0.0 else TEAL, 0.32)
 	if phase == Phase.READY:
 		hero("idle", int(clock * 6.0) % 7, hero_at)
 	elif hurt_for > 0.0:

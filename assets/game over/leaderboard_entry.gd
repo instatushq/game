@@ -9,10 +9,10 @@ class_name LeaderboardEntry extends HBoxContainer
 @onready var link_underline: ColorRect = $URL/LinkButton/LinkName/Underline
 
 var rank_colors = [
-	Color("#7EDCE7"),
-	Color("#27ACAF"),  
-	Color("#367CB8"),
-	Color("#FFFFFF")
+	Color("#FFB547"),
+	Color("#F7F8F8"),
+	Color("#36B5F5"),
+	Color("#A4C2CD")
 ]
 
 func _ready() -> void:
@@ -36,17 +36,17 @@ func set_entry_data(rank: String, entry_name: String, score: int, numerical_rank
 	name_label.text = entry_name
 	link_name.text = "@"+entry_name
 	score_label.text = str(score)
-	link_underline.scale.x = entry_name.length() + 1
 	
 	if name_link != "":
 		name_label.visible = false
 		link_container.visible = true
 		link.uri = name_link
 
-		var font = link_name.get_theme_font("font")
-		var font_size = link_name.get_theme_font_size("font_size")
-		var text_width = font.get_string_size("@"+link_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		link.custom_minimum_size.x = text_width
+		var font = link_name.label_settings.font
+		var font_size = link_name.label_settings.font_size
+		var text_width = font.get_string_size(link_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		link.custom_minimum_size.x = minf(text_width, link_container.custom_minimum_size.x)
+		link_underline.size.x = link.custom_minimum_size.x
 		link.custom_minimum_size.y = link_name.size.y
 
 	var color_index = min(numerical_rank - 1, rank_colors.size() - 1)

@@ -2,23 +2,35 @@ class_name LeaderboardUI extends Control
 
 signal on_added_new_score
 
-@onready var entries_container = $VBoxContainer/VScrollBar/VBoxContainer
+const LIST_ROWS_WITH_FORM: int = 10
+const ROW_HEIGHT: float = 71.0
+const MENU_COLUMN := Vector2(649, 488)
+const BUTTONS_TOP: float = 1163.0
+const LINK_HINT: String = "Players can click it on the list"
+const ERROR_COLOR := Color("ff9a8c")
 
-@onready var submit_score_request: HTTPRequest = $VBoxContainer/Form/SubmitScore
-@onready var query_rank_request: HTTPRequest = $VBoxContainer/Form/QueryRank
-@onready var score_rank: Label = $VBoxContainer/Form/CenterContainer/HBoxContainer/Rank
-@onready var name_edit: LineEdit = $VBoxContainer/Form/CenterContainer/HBoxContainer/NameEdit
-@onready var new_score_label: Label = $VBoxContainer/Form/CenterContainer/HBoxContainer/Score
-@onready var save_button: Button = $VBoxContainer/Form/HBoxContainer/SaveScore
-@onready var social_media_container: ColorRect = $SocialMediaContainer
+@onready var race: SpaceRace = get_parent()
+@onready var list: ScrollContainer = $List
+@onready var entries_container = $List/Entries
+
+@onready var submit_score_request: HTTPRequest = $SubmitScore
+@onready var query_rank_request: HTTPRequest = $QueryRank
+@onready var form: Panel = $Form
+@onready var score_rank: Label = $Form/Rank
+@onready var name_edit: LineEdit = $Form/NameEdit
+@onready var new_score_label: Label = $Form/Score
+@onready var save_button: Button = $Save
+@onready var main_menu_button: Button = $MainMenu
+@onready var social_media_container: ColorRect = $LinkForm
 @onready var current_player_score = Stats.current_score
 @onready var music: AudioStreamPlayer = Music
 @onready var music_volume: float = music.volume_db
-@onready var error_label: Label = $SocialMediaContainer/Form2/Error
-@onready var social_media_url_input: LineEdit = $SocialMediaContainer/Form2/Control/NameEdit
-@onready var skip_button: Button = $SocialMediaContainer/Form2/HBoxContainer/Skip
-@onready var save_button_form_2: Button = $SocialMediaContainer/Form2/HBoxContainer/Save
-@export var screen_transition: TransitionScreen
+@onready var hint_label: Label = $LinkForm/Panel/Hint
+@onready var hint_color: Color = hint_label.label_settings.font_color
+@onready var social_media_url_input: LineEdit = $LinkForm/Panel/Field/LinkEdit
+@onready var skip_button: Button = $LinkForm/Panel/Skip
+@onready var save_button_form_2: Button = $LinkForm/Panel/Save
+var screen_transition: TransitionScreen
 @export var entry_scene: PackedScene = null
 var is_form_enabled: bool = true
 
@@ -39,15 +51,23 @@ func _ready() -> void:
 		ui_entries.append(entry)
 		entry.set_entry_data("N/A", "N/A", 0, i + 1, "")
 	
-	new_score_label.text = str(current_player_score)
-	
 	on_entries_data_updated.connect(_on_entries_data_updated)
 	query_rank_request.request_completed.connect(_on_query_rank_request_completed)
 	submit_score_request.request_completed.connect(_on_submit_score_request_completed)
 	query_rank_request.set_tls_options(TLSOptions.client_unsafe())
 	submit_score_request.set_tls_options(TLSOptions.client_unsafe())
+	if race.has_new_score:
+		_show_form()
+
+func _show_form() -> void:
+	new_score_label.text = str(current_player_score)
+	list.size.y = LIST_ROWS_WITH_FORM * ROW_HEIGHT
+	form.visible = true
+	save_button.visible = true
+	main_menu_button.theme = skip_button.theme
+	main_menu_button.position = Vector2(MENU_COLUMN.x, BUTTONS_TOP)
+	main_menu_button.size.x = MENU_COLUMN.y
 	query_rank_request.request(base_url+"/leaderboard/rank/" + str(current_player_score))
-	
 	name_edit.grab_focus()
 	save_button.disabled = true
 
@@ -57,10 +77,11 @@ func set_entries_data(entries: Array) -> void:
 
 func _update_entries_values() -> void:
 	for i in entries_data.size():
-		var ordinal_suffix = " " + Rank.get_ordinal_suffix(i + 1)
+		var ordinal_suffix = Rank.get_ordinal_suffix(i + 1)
 		ui_entries[i].set_entry_data(str(i + 1) + ordinal_suffix, entries_data[i].name, entries_data[i].score, i + 1, entries_data[i].socialMediaUrl)
 
 func _on_entries_data_updated() -> void:
+	race.show_leaders(entries_data)
 	_update_entries_values()
 
 func _on_query_rank_request_completed(_result: int, _response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
@@ -70,7 +91,8 @@ func _on_query_rank_request_completed(_result: int, _response_code: int, _header
 		score_rank.text = "N/A"
 		return
 	
-	score_rank.text = str(int(json.rank)) + " " + Rank.get_ordinal_suffix(int(json.rank))
+	score_rank.text = str(int(json.rank)) + Rank.get_ordinal_suffix(int(json.rank))
+	race.your_place = score_rank.text
 	name_edit.editable = true
 	name_edit.grab_focus()
 
@@ -86,12 +108,24 @@ func _on_press_main_menu() -> void:
 	music.volume_db = music_volume
 
 func _on_save_score_pressed() -> void:
-	social_media_container.visible = true
-	toggle_form(false)
+	_ask_for_link()
 
 func _on_name_edit_text_submitted(_new_text: String) -> void:
+	if not save_button.disabled:
+		_ask_for_link()
+
+func _on_link_edit_text_submitted(_new_text: String) -> void:
+	_on_click_social_media_save()
+
+func _ask_for_link() -> void:
+	_show_hint(LINK_HINT, hint_color)
 	social_media_container.visible = true
 	toggle_form(false)
+	social_media_url_input.grab_focus()
+
+func _show_hint(text: String, color: Color) -> void:
+	hint_label.text = text
+	hint_label.label_settings.font_color = color
 
 func save_score(score: int, player_name: String, social_media_url: String) -> void:
 	if player_name.strip_edges().is_empty():
@@ -110,7 +144,7 @@ func save_score(score: int, player_name: String, social_media_url: String) -> vo
 
 func _on_submit_score_request_completed(_result: int, _response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	if _response_code != 200:
-		error_label.text = body.get_string_from_utf8()
+		_show_hint(body.get_string_from_utf8(), ERROR_COLOR)
 		skip_button.disabled = false
 		save_button_form_2.disabled = false
 		social_media_url_input.editable = true
@@ -118,11 +152,10 @@ func _on_submit_score_request_completed(_result: int, _response_code: int, _head
 	
 	var json = JSON.parse_string(body.get_string_from_utf8())
 	if json == null:
-		error_label.text = body.get_string_from_utf8()
+		_show_hint(body.get_string_from_utf8(), ERROR_COLOR)
 		toggle_form(true)
 		return
 		
-	error_label.text = ""	
 	social_media_container.visible = false
 	toggle_form(false)
 	on_added_new_score.emit()

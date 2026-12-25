@@ -165,15 +165,6 @@ animations = [{
 "speed": 5.0
 }]
 
-[sub_resource type="Gradient" id="Gradient_nfmd7"]
-offsets = PackedFloat32Array(0, 0.778107)
-colors = PackedColorArray(1, 1, 1, 1, 0, 0, 0, 1)
-
-[sub_resource type="GradientTexture2D" id="GradientTexture2D_3r64c"]
-gradient = SubResource("Gradient_nfmd7")
-fill = 1
-fill_from = Vector2(0.502146, 0.454936)
-
 [node name="Issue" type="Node2D"]
 script = ExtResource("1_la0fh")
 title = "Color match"
@@ -185,7 +176,6 @@ shows_power_notes = true
 [node name="CanvasLayer" type="Node2D" parent="."]
 
 [node name="AnimatedTextureRect" type="TextureRect" parent="CanvasLayer"]
-self_modulate = Color(0.588235, 0.588235, 0.588235, 1)
 anchors_preset = 10
 anchor_right = 1.0
 offset_left = -1820.0
@@ -625,13 +615,6 @@ pitch_scale = 1.5
 bus = &"Sound FX"
 
 [node name="Countdown" parent="CanvasLayer/AnimatedTextureRect/ColorRect" instance=ExtResource("9_jnvj1")]
-
-[node name="PointLight2D" type="PointLight2D" parent="CanvasLayer/AnimatedTextureRect"]
-position = Vector2(1525, 1612)
-scale = Vector2(7.73461, 5.19882)
-color = Color(0, 0.628268, 0.632915, 1)
-energy = 2.0
-texture = SubResource("GradientTexture2D_3r64c")
 
 [node name="Camera2D" type="Camera2D" parent="CanvasLayer"]
 zoom = Vector2(1.75, 1.75)

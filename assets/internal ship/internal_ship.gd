@@ -9,19 +9,17 @@ class_name InternalShip extends Node2D
 	&"Left": ship_left_part,
 	&"Center": ship_center_part,
 }
+@onready var lit_ship: Sprite2D = $AnimatedSprite2D/LitShip
 @onready var issues: Issues = $Issues
 @onready var ship_health: ShipHealth = %InternalShip/Health
 @onready var animator: AnimationPlayer = $Animations
 @onready var game_manager: GameManager = %GameManager
-@onready var screens_light: PointLight2D = $AnimatedSprite2D/Lights/Screens
 @onready var alarm_sound: AudioStreamPlayer2D = $Alarm
 @onready var engine_run: AudioStreamPlayer2D = $EngineRun
 @onready var engine_running: AudioStreamPlayer2D = $EngineRunning
 @onready var engine_fail: AudioStreamPlayer2D = $EngineFail
 @onready var cosmetic_asteroids: VisualHerd = $"Visual Herd"
 @onready var difficulty_manager: DifficultyOrganizer = DifficultyManager
-@export var default_lights_texutres: Texture2D
-@export var broken_lights_texture: Texture2D
 var has_played_broken_animation: bool = false
 var is_playing_revive_animation: bool = false
 var ship_broke_during_revival: bool = false
@@ -100,7 +98,6 @@ func _on_animation_finish() -> void:
 				ship_broke_during_revival = false
 			else:
 				ship_sprite.play("default")
-				screens_light.texture = default_lights_texutres
 				on_ship_revived.emit()
 				if ship_health.health > ship_major_outage_health_amount:
 					_show_broken_screens()
@@ -112,7 +109,7 @@ func _on_animation_finish() -> void:
 		else:
 			_hide_broken_screens()
 			ship_sprite.play("broken")
-			screens_light.texture = broken_lights_texture
+			lit_ship.visible = true
 			on_ship_broken.emit()
 
 func _on_game_manager_solving_puzzle_changed(is_solving_puzzle: bool) -> void:
@@ -167,6 +164,7 @@ func _toggle_major_outage(toggled: bool) -> void:
 		_do_engine_sound_transition(false)
 	else:
 		is_playing_revive_animation = true
+		lit_ship.visible = false
 		ship_sprite.play_backwards("breakdown")
 		animator.play("revive")
 		on_ship_reviving.emit()

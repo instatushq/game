@@ -10,7 +10,7 @@ default_font_size = 80
 [sub_resource type="LabelSettings" id="LabelSettings_csk3x"]
 line_spacing = 40.0
 font_size = 70
-font_color = Color(0, 0.733333, 0.8, 1)
+font_color = Color(0.211765, 0.709804, 0.960784, 1)
 outline_size = 10
 outline_color = Color(0, 0, 0, 1)
 

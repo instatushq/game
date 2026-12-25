@@ -109,10 +109,10 @@ func _draw_tag(issue: Issue, tip: Vector2, is_dim: bool) -> void:
 	var time := PixelInk.LIGHT_BLUE
 	var gold := PixelInk.GOLD
 	if is_dim:
-		edge = Color("3b4f86")
-		title = Color("8494c4")
-		time = Color("5f74ab")
-		gold = Color("8a7a4a")
+		edge = Color("394c62")
+		title = Color("626d83")
+		time = Color("394c62")
+		gold = Color("8a4a12")
 	ink.panel(corner, tag_size, edge, 0.8 if is_dim else 1.0)
 	_draw_arrow(corner, tag_size, tip, edge)
 	ink.words_centered(issue.title, corner + Vector2(tag_size.x / 2.0, 14), title, 1.5, true)

@@ -3,17 +3,17 @@ class_name PixelInk
 ## Text and small shapes on the same pixel grid as the mini games, where the screen is 373 pixels high.
 
 const FONT := preload("res://fonts/munro-small.ttf")
-const NAVY := Color(0.027, 0.047, 0.149, 0.92)
-const SHADE := Color("050817")
-const GOLD := Color("ffd65a")
-const TEAL := Color("38e0c8")
-const LIGHT_TEAL := Color("8dfff0")
-const RED := Color("ff6a78")
-const PALE_RED := Color("ff8a96")
-const ORANGE := Color("ffb36b")
-const BLUE := Color("4d8dff")
-const LIGHT_BLUE := Color("8fc6ff")
-const ICE := Color("d9f2ff")
+const NAVY := Color("070918eb")
+const SHADE := Color("070918")
+const GOLD := Color("ffe2a0")
+const TEAL := Color("25e9b4")
+const LIGHT_TEAL := Color("a9f5dc")
+const RED := Color("ff4d4f")
+const PALE_RED := Color("ff9a8c")
+const ORANGE := Color("ffb547")
+const BLUE := Color("2684ce")
+const LIGHT_BLUE := Color("36b5f5")
+const ICE := Color("cbdbfc")
 const BOLT := [[3, 0, 3], [2, 1, 3], [1, 2, 3], [0, 3, 6], [3, 4, 2], [2, 5, 2], [1, 6, 2]]
 const FONT_SIZE: int = 10
 

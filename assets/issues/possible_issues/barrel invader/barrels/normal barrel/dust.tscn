@@ -69,7 +69,7 @@ point_count = 2
 
 [sub_resource type="Gradient" id="Gradient_10pb2"]
 offsets = PackedFloat32Array(0, 0.491477, 1)
-colors = PackedColorArray(1, 1, 1, 1, 0.414331, 0.439193, 0.399149, 1, 0.31792, 0.340126, 0.378113, 1)
+colors = PackedColorArray(0.796078, 0.858824, 0.988235, 1, 0.14902, 0.517647, 0.807843, 1, 0.0392157, 0.298039, 0.627451, 1)
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D"]
 scale = Vector2(2.5, 2.5)

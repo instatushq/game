@@ -98,9 +98,9 @@ const SYSTEMS_TITLES = [
 ]
 
 const BARS_COLORS = [
-	{ "bars_count": 3, "color": Color("216a7a")},
-	{ "bars_count": 4, "color": Color("399cb3")},
-	{ "bars_count": 4, "color": Color("72bcf2")},
+	{ "bars_count": 3, "color": Color("0a4ca0")},
+	{ "bars_count": 4, "color": Color("2684ce")},
+	{ "bars_count": 4, "color": Color("36b5f5")},
 ]
 
 const SPAWN_EVENTS: Dictionary[StringName, EMOTIONALLY_TRIGGER_EVENT] = {

@@ -4,10 +4,10 @@ const SCREEN_HEIGHT: int = 373
 const HINT_WIDTH: float = 176.0
 const CELL := Vector2(118, 91)
 const HERO_OFFSET := Vector2(-31, -36)
-const TEAL := Color("38e0c8")
-const LIGHT_TEAL := Color("8dfff0")
-const FLAME := [Color("ffcf3f"), Color("ff8a3f"), Color("ff5a5a")]
-const ICE := [Color("eaffff"), Color("58d8ff"), Color("8dfff0")]
+const TEAL := Color("25e9b4")
+const LIGHT_TEAL := Color("a9f5dc")
+const FLAME := [Color("ffe2a0"), Color("ffb547"), Color("ff4d4f")]
+const ICE := [Color("f7f8f8"), Color("36b5f5"), Color("a9f5dc")]
 
 const HERO := {
 	"mid": preload("res://assets/astronaut/sprites/mid flight.png"),
@@ -29,23 +29,21 @@ const GLOWS := {
 	130: preload("res://assets/issues/possible_issues/shared/sprites/glow_130.png"),
 }
 const ROCKS := [
-	preload("res://assets/issues/possible_issues/tempest/assets/asteroid_1.png"),
-	preload("res://assets/issues/possible_issues/tempest/assets/asteroid_2.png"),
-	preload("res://assets/issues/possible_issues/tempest/assets/asteroid_3.png"),
-	preload("res://assets/issues/possible_issues/tempest/assets/asteroid_4.png"),
+	preload("res://assets/issues/possible_issues/shared/sprites/rock_1.png"),
+	preload("res://assets/issues/possible_issues/shared/sprites/rock_2.png"),
+	preload("res://assets/issues/possible_issues/shared/sprites/rock_3.png"),
+	preload("res://assets/issues/possible_issues/shared/sprites/rock_4.png"),
 ]
 const FIRES := [
 	preload("res://assets/debris/textures/fire asteroid 1.png"),
 	preload("res://assets/debris/textures/fire asteroid 2.png"),
 ]
-const ROCK_PIECES := preload("res://assets/issues/possible_issues/tempest/assets/asteroid_break.png")
+const ROCK_PIECES := preload("res://assets/issues/possible_issues/shared/sprites/rock_break.png")
 const EXPLOSION := preload("res://assets/issues/possible_issues/barrel invader/barrels/explosion.png")
 const NUKE_EXPLOSION := preload("res://assets/issues/possible_issues/barrel invader/barrels/nuke explosion.png")
 const PLUS := preload("res://assets/HUD/health sign.png")
 const MINUS := preload("res://assets/HUD/health decline sign.png")
-const SKY := preload("res://assets/issues/possible_issues/shared/sprites/sky.png")
-const NEBULA := preload("res://assets/environment/backgrounds/galaxy1.png")
-const STARS := preload("res://assets/environment/backgrounds/stars/stars & big starst.png")
+const PALETTE := preload("res://assets/issues/possible_issues/shared/palette.gdshader")
 const MOUSE := preload("res://assets/issues/possible_issues/shared/sprites/mouse.png")
 const FONT := preload("res://fonts/munro-small.ttf")
 
@@ -63,8 +61,11 @@ const SOUNDS := {
 enum Phase { WAITING, READY, PLAYING, FINISHED, CLOSED }
 
 @export var duration: float = 45.0
-@export var nebula_offset: Vector2 = Vector2(-60, -115)
 @export var mistake_cost: int = 4
+@export var paths := Vector3(260, 350, 450)
+@export var path_marks := Vector2(3.9, 3.55)
+@export var paths_center := Vector2(36, 470)
+@export var paths_on_right := true
 
 @onready var issue: Issue = get_parent()
 @onready var countdown: IssueCountdown = $"../Countdown"
@@ -87,11 +88,14 @@ var bonus_for: float = 0.0
 var bonus_top: float = 40.0
 var good_round: float = 2.0
 var holding: bool = false
+var broken_rock: Texture2D = ROCK_PIECES
 var pointer: Vector2 = Vector2.ZERO
 
 var _viewport := SubViewport.new()
 var _canvas := Node2D.new()
 var _picture := Sprite2D.new()
+var _palette := ColorRect.new()
+var _paths: Texture2D
 var _font: FontFile
 var _players: Array[AudioStreamPlayer] = []
 var _sparks: Array[Dictionary] = []
@@ -108,6 +112,7 @@ func _ready() -> void:
 	_picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_picture)
 	_canvas.draw.connect(_paint)
+	_add_palette()
 
 	_font = FONT.duplicate()
 	_font.antialiasing = TextServer.FONT_ANTIALIASING_NONE
@@ -124,6 +129,11 @@ func _ready() -> void:
 	issue.issue_closed.connect(_close)
 	countdown.issue_countdown_finished.connect(_finish)
 	set_process(false)
+
+func _add_palette() -> void:
+	_palette.material = ShaderMaterial.new()
+	_palette.material.shader = PALETTE
+	_viewport.add_child(_palette)
 
 func _open() -> void:
 	if issue.game_manager:
@@ -165,6 +175,7 @@ func _fit_screen() -> void:
 	var zoom := window.y / SCREEN_HEIGHT
 	size = Vector2(ceilf(window.x / zoom), SCREEN_HEIGHT)
 	_viewport.size = Vector2i(size)
+	_palette.size = size
 	_picture.scale = Vector2(zoom, zoom)
 
 func _read_mouse() -> void:
@@ -238,14 +249,13 @@ func bonus(power: int, title: String, at: Vector2) -> void:
 		place.x = to_screen(at).x - 108
 	place = place.clamp(Vector2(90, bonus_top), size - Vector2(90, 40))
 	issue.issue_noted.emit(title, place, PixelInk.GOLD, 2.0, false)
-	issue.issue_noted.emit("+%d%% bonus" % power, place + Vector2(0, 17), Color("ffe9a8"), 1.5, false)
+	issue.issue_noted.emit("+%d%% bonus" % power, place + Vector2(0, 17), Color("ffe2a0"), 1.5, false)
 
 func paint_bonus(at: Vector2) -> void:
 	if bonus_for <= 0.0:
 		return
 	var strength := minf(1.0, bonus_for * 3.0)
-	glow(at, 90, Color("ffb52e"), 0.35 * strength)
-	dashed_circle(at, 58, Color(PixelInk.GOLD, 0.9 * strength))
+	dashed_circle(at, 58, Color(PixelInk.GOLD, strength))
 
 func mistake(at: Vector2, protection: float = 1.6) -> void:
 	safe_for = protection
@@ -300,8 +310,8 @@ func explosion(at: Vector2, texture: Texture2D = EXPLOSION, zoom: float = 1.0) -
 	_bursts.append({"texture": texture, "at": at, "frames": 10, "cell": Vector2(texture.get_width() / 10.0, texture.get_height()), "zoom": zoom, "age": first * 0.045, "life": 0.45, "turn": 0.0})
 
 func rock_pieces(at: Vector2, zoom: float = 1.4) -> void:
-	_bursts.append({"texture": ROCK_PIECES, "at": at, "frames": 3, "cell": Vector2(64, 64), "zoom": zoom, "age": 0.0, "life": 0.4, "turn": randf() * TAU, "tint": Color(2, 2, 2)})
-	sparks(at, 10, [Color("d6d0ea"), Color("8f86a8"), LIGHT_TEAL], 46)
+	_bursts.append({"texture": broken_rock, "at": at, "frames": 3, "cell": Vector2(64, 64), "zoom": zoom, "age": 0.0, "life": 0.4, "turn": randf() * TAU})
+	sparks(at, 10, [Color("cbdbfc"), Color("2684ce"), LIGHT_TEAL], 46)
 
 func ring(at: Vector2, radius: float, color: Color, width: float = 2.0) -> void:
 	_bursts.append({"at": at, "radius": radius, "color": color, "width": width, "age": 0.0, "life": 0.4})
@@ -325,26 +335,17 @@ func _paint() -> void:
 	paint()
 
 func paint_sky() -> void:
-	var x := 0.0
-	while x < size.x:
-		_canvas.draw_texture(SKY, Vector2(x, 0))
-		x += SKY.get_width()
-	var nebula_x := fposmod(nebula_offset.x - view_x * 0.08 + NEBULA.get_width(), 960.0) - NEBULA.get_width()
-	for i in 2:
-		_canvas.draw_texture(NEBULA, Vector2(roundf(nebula_x + i * 960.0), nebula_offset.y), Color(1, 1, 1, 0.6))
-	for row in 2:
-		var stars_x := -fposmod(view_x * 0.14 + row * 90.0, 304.0)
-		var tile := int(floorf((view_x * 0.14 + row * 90.0) / 304.0))
-		while stars_x < size.x:
-			_canvas.draw_texture_rect_region(STARS, Rect2(roundf(stars_x), row * 200 - 20, 304, 216), Rect2(posmod(tile + row, 4) * 304, 0, 304, 216))
-			stars_x += 304.0
-			tile += 1
-	_canvas.draw_rect(Rect2(Vector2.ZERO, size), Color(0.012, 0.016, 0.059, 0.62))
-	for i in 70:
-		var star_x := fposmod(i * 137.5 - view_x * 0.22, size.x)
-		var star_y := fposmod(i * 91.7 + i * i * 3.1, size.y)
-		var twinkle := 0.3 + 0.3 * absf(sin(clock * 0.8 + i))
-		_canvas.draw_rect(Rect2(floorf(star_x), floorf(star_y), 1, 1), Color([Color("8fb4ff"), Color.WHITE, Color("7fe9e0")][i % 3], twinkle))
+	_canvas.draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
+	DrawnSky.draw_stars(_canvas, size, Vector2(-view_x * 0.12, 0))
+	paint_paths()
+
+func paint_paths() -> void:
+	if not _paths:
+		_paths = DrawnSky.draw_paths(paths, path_marks)
+	var half := _paths.get_size() / 2.0
+	var center_x := paths_center.x + (size.x if paths_on_right else 0.0) - view_x * 0.06
+	var left := fposmod(center_x + half.x, size.x + half.x * 2.0) - half.x * 2.0
+	_canvas.draw_texture(_paths, Vector2(left, paths_center.y - half.y).round())
 
 func paint_effects() -> void:
 	for burst in _bursts:
@@ -354,13 +355,13 @@ func paint_effects() -> void:
 			_canvas.draw_arc(to_screen(burst.at), burst.radius * (0.35 + 0.65 * sqrt(progress)), 0, TAU, 64, color, burst.width)
 			continue
 		var frame := mini(int(progress * burst.frames), burst.frames - 1)
-		sprite(burst.texture, Rect2(Vector2(frame * burst.cell.x, 0), burst.cell), burst.at, burst.turn, burst.get("tint", Color.WHITE), burst.zoom)
+		sprite(burst.texture, Rect2(Vector2(frame * burst.cell.x, 0), burst.cell), burst.at, burst.turn, Color.WHITE, burst.zoom)
 	for spark in _sparks:
 		var fade: float = 1.0 - spark.age / spark.life
 		_canvas.draw_rect(Rect2(to_screen(spark.at).round(), Vector2(spark.side, spark.side)), Color(spark.color, fade))
 	for mark in _signs:
 		var alpha := clampf((0.8 - mark.age) * 3.0, 0.0, 1.0)
-		glow(mark.at, 24, TEAL if mark.texture == PLUS else Color("ff3b4e"), 0.5 * alpha)
+		glow(mark.at, 24, TEAL if mark.texture == PLUS else Color("ff4d4f"), 0.5 * alpha)
 		_canvas.draw_texture(mark.texture, (to_screen(mark.at) - Vector2(6, 6)).round(), Color(1, 1, 1, alpha))
 
 func to_screen(at: Vector2) -> Vector2:
@@ -377,7 +378,7 @@ func glow(at: Vector2, radius: int, color: Color, strength: float) -> void:
 func hero(pose: String, frame: int, at: Vector2, turn: float = 0.0, flip: bool = false, alpha: float = 1.0) -> void:
 	_hero_cell(HERO[pose], frame, at, turn, flip, Color(1, 1, 1, alpha))
 	if hurt_for > 0.0:
-		_hero_cell(HERO_FLAT[pose], frame, at, turn, flip, Color(1, 0.35, 0.41, 0.45))
+		_hero_cell(HERO_FLAT[pose], frame, at, turn, flip, Color(1, 0.3, 0.31, 0.18))
 
 func hero_shadow(pose: String, frame: int, at: Vector2, turn: float, flip: bool, color: Color) -> void:
 	_hero_cell(HERO_FLAT[pose], frame, at, turn, flip, color)
@@ -388,11 +389,11 @@ func _hero_cell(texture: Texture2D, frame: int, at: Vector2, turn: float, flip: 
 	_canvas.draw_set_transform(Vector2.ZERO)
 
 func rock(kind: int, at: Vector2, turn: float) -> void:
-	sprite(ROCKS[kind % ROCKS.size()], Rect2(0, 0, 64, 64), at, turn, Color(1.75, 1.75, 1.75))
+	sprite(ROCKS[kind % ROCKS.size()], Rect2(0, 0, 64, 64), at, turn)
 
 func fire(at: Vector2, heading: float, seed_value: float) -> void:
 	var frame := int(clock * 10.0 + seed_value * 7.0) % 7
-	glow(at, 46, Color("ff7a2f"), 0.4)
+	glow(at, 46, Color("ff4d4f"), 0.4)
 	sprite(FIRES[int(seed_value * 10.0) % 2], Rect2(frame * 64, 0, 64, 64), at, heading + PI * 1.25)
 
 func corners(at: Vector2, half: Vector2, color: Color = LIGHT_TEAL) -> void:
@@ -422,7 +423,7 @@ func hint(at: Vector2, rows: Array) -> void:
 	for i in rows.size():
 		var top := start + Vector2(0, i * 30)
 		_canvas.draw_texture_rect_region(MOUSE, Rect2(top, Vector2(14, 20)), Rect2(14 if rows[i][0] else 0, 0, 14, 20))
-		words(rows[i][1], top + Vector2(22, 16), Color("d9f2ff"))
+		words(rows[i][1], top + Vector2(22, 16), Color("cbdbfc"))
 
 func words(text: String, at: Vector2, color: Color, centered: bool = false, zoom: int = 2) -> void:
 	var left := at
@@ -430,7 +431,7 @@ func words(text: String, at: Vector2, color: Color, centered: bool = false, zoom
 		left.x -= _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x * zoom / 2.0
 	_canvas.draw_set_transform(left.round(), 0.0, Vector2(zoom, zoom))
 	for offset in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
-		_canvas.draw_string(_font, offset, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("050817"))
+		_canvas.draw_string(_font, offset, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("070918"))
 	_canvas.draw_string(_font, Vector2.ZERO, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, color)
 	_canvas.draw_set_transform(Vector2.ZERO)
 

@@ -100,7 +100,7 @@ func _finish_game() -> void:
 func _draw_signs(signs: Signs) -> void:
 	var screen := parent.screen_place(pc_face)
 	if moles.any(func(mole): return mole.is_out() and mole.kind == Mole.Kind.ASTRONAUT):
-		signs.ink.words("Not the astronaut!", (parent.screen_place(xp_progress_Bar) + WARNING_PLACE).round(), Color("58c8e6"), 1.0)
+		signs.ink.words("Not the astronaut!", (parent.screen_place(xp_progress_Bar) + WARNING_PLACE).round(), Color("36b5f5"), 1.0)
 	for mole in moles:
 		_draw_mole_signs(signs, mole)
 	if faster_for > 0.0:
@@ -111,11 +111,11 @@ func _draw_mole_signs(signs: Signs, mole: Mole) -> void:
 		return
 	var at := parent.screen_place(mole, mole.size / 2.0).round()
 	if mole.kind == Mole.Kind.GOLD:
-		signs.glow(at, 46, Color("ffb52e"), 0.4)
+		signs.glow(at, 46, Color("ffb547"), 0.4)
 		signs.ink.words_centered("x2", at + GOLD_WORDS_PLACE, PixelInk.GOLD, 1.5, true)
 		for spark in [Vector2(-23, -20), Vector2(23, -14), Vector2(17, 16)]:
-			signs.ink.block(at + spark - Vector2(1, 3), Vector2(2, 7), Color("ffe9a8"))
-			signs.ink.block(at + spark - Vector2(3, 1), Vector2(7, 2), Color("ffe9a8"))
+			signs.ink.block(at + spark - Vector2(1, 3), Vector2(2, 7), Color("ffe2a0"))
+			signs.ink.block(at + spark - Vector2(3, 1), Vector2(7, 2), Color("ffe2a0"))
 	if faster_for > 0.0:
 		for side in [-1, 1]:
 			signs.ink.block(at + Vector2(side * 22 - 1, -10), Vector2(2, 8), PixelInk.LIGHT_TEAL)

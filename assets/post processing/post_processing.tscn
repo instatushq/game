@@ -8,8 +8,8 @@
 shader = ExtResource("1_0myr4")
 shader_parameter/inner_radius = 0.1
 shader_parameter/outer_radius = 0.72
-shader_parameter/vignette_strength = 1.0
-shader_parameter/dither_strength = 0.03
+shader_parameter/vignette_strength = 0.5
+shader_parameter/dither_strength = 0.0
 shader_parameter/vignette_color = Color(0, 0, 0, 1)
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_ngvi1"]

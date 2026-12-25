@@ -2,6 +2,13 @@ extends MiniGame
 
 const SHIP := preload("res://assets/issues/possible_issues/tempest/assets/spaceship-Sheet.png")
 const ORANGE_ROCK := preload("res://assets/issues/possible_issues/tempest/assets/asteroid_special_1.png")
+const TUNNEL_ROCKS := [
+	preload("res://assets/issues/possible_issues/tempest/assets/asteroid_1.png"),
+	preload("res://assets/issues/possible_issues/tempest/assets/asteroid_2.png"),
+	preload("res://assets/issues/possible_issues/tempest/assets/asteroid_3.png"),
+	preload("res://assets/issues/possible_issues/tempest/assets/asteroid_4.png"),
+]
+const TUNNEL_ROCK_PIECES := preload("res://assets/issues/possible_issues/tempest/assets/asteroid_break.png")
 const KEYS := preload("res://assets/HUD/issue controls.png")
 const SHOT_SOUND := preload("res://assets/issues/possible_issues/tempest/assets/sfx/sfx_shoot.wav")
 const WALLS := preload("res://assets/issues/possible_issues/tempest/walls.gdshader")
@@ -21,14 +28,14 @@ const GATE_TIMES: Array[float] = [15.0, 30.0]
 const FAR_AWAY: float = 1000000.0
 const WALL_COLUMNS: int = 96
 const WALL_ROWS: int = 40
-const SHADOW := Color("04060f")
-const RED := Color("ff3c54")
-const ORANGE := Color("ffa046")
-const GOLD := Color("ffd65a")
+const SHADOW := Color("070918")
+const RED := Color("ff4d4f")
+const ORANGE := Color("ffb547")
+const GOLD := Color("ffb547")
 const WORLDS := [
-	{"light": Color("ff9632"), "core": Color("ffecc8")},
-	{"light": Color("6e96ff"), "core": Color("e2ecff")},
-	{"light": Color("ff78be"), "core": Color("fff6d6")},
+	{"light": Color("ded4af"), "core": Color("faf7d5")},
+	{"light": Color("36b5f5"), "core": Color("cbdbfc")},
+	{"light": Color("25e9b4"), "core": Color("a9f5dc")},
 ]
 
 var way: float = 0.0
@@ -71,6 +78,7 @@ var _light_corners := PackedInt32Array()
 func _ready() -> void:
 	super()
 	good_round = 1.0
+	broken_rock = TUNNEL_ROCK_PIECES
 	_shot_player.stream = SHOT_SOUND
 	_shot_player.bus = &"Sound FX"
 	_shot_player.volume_db = -24.0
@@ -317,7 +325,7 @@ func _break(target: Dictionary) -> void:
 		toward_power = 0
 		reward(1, at)
 	if chain == THREE_GUNS:
-		_say("Three guns", Color("eaffff"))
+		_say("Three guns", Color("f7f8f8"))
 		sound("upgrade", 1.4, -6.0)
 	elif chain == FIVE_GUNS:
 		_say("Five guns", GOLD)
@@ -335,15 +343,15 @@ func _let_through(target: Dictionary) -> void:
 		nudge_direction = Vector2.from_angle(target.lane / LANES * TAU)
 	mistake(at)
 	_signs[-1].at = at.lerp(_middle(), 0.16)
-	sparks(at, 14, [RED, Color("ffb0a0"), Color("8f86a8")], 60)
+	sparks(at, 14, [RED, Color("ff9a8c"), Color("8195de")], 60)
 
 func _drop_guns() -> void:
 	if chain >= FIVE_GUNS:
 		chain = THREE_GUNS
-		_say("Three guns left", Color("ff8a96"))
+		_say("Three guns left", Color("ff9a8c"))
 		return
 	if chain >= THREE_GUNS:
-		_say("One gun left", Color("ff8a96"))
+		_say("One gun left", Color("ff9a8c"))
 	chain = 0
 
 func _add_light(target: Dictionary, color: Color, missed: bool = false) -> void:
@@ -513,7 +521,7 @@ func _light_slit() -> void:
 	var direction := Vector2.from_angle(_tilt_at(way + DEEP))
 	var reach := direction * (direction * _radius()).length() * 0.56
 	var color := _tint(DEEP, "light")
-	_blade(hole - reach * 1.2, hole + reach * 1.2, color.lerp(Color("0a081e"), 0.35), 26.0, 0.3, 1.0 / 3.0)
+	_blade(hole - reach * 1.2, hole + reach * 1.2, color.lerp(Color("262b42"), 0.35), 26.0, 0.3, 1.0 / 3.0)
 	_blade(hole - reach * 1.15, hole + reach * 1.15, color, 14.0, 0.5, 1.0 / 3.0)
 	_blade(hole - reach * 1.1, hole + reach * 1.1, color, 7.0, 1.0, 1.0 / 4.0)
 	_blade(hole - reach * 1.05, hole + reach * 1.05, _tint(DEEP, "core"), 3.0, 1.0, 1.0 / 8.0)
@@ -524,7 +532,7 @@ func _rock_zoom(depth: float) -> float:
 func _light_rock(shown: Dictionary) -> void:
 	var at := _place(shown.lane, maxf(0.0, shown.depth))
 	if shown.orange:
-		_halo(at, 46.0 * _rock_zoom(shown.depth), Color("ff8c32"), 1.2)
+		_halo(at, 46.0 * _rock_zoom(shown.depth), Color("ffb547"), 1.2)
 	else:
 		_halo(at, 46.0 * _rock_zoom(shown.depth), SHADOW, 1.9)
 
@@ -536,12 +544,12 @@ func _paint_rock(shown: Dictionary) -> void:
 		var frame := int(clock * 12.0 + shown.kind) % 7
 		sprite(ORANGE_ROCK, Rect2(frame * 64, 0, 64, 64), at, 0.0, Color(1, 1, 1, fade), zoom * 1.12)
 		return
-	sprite(ROCKS[shown.kind], Rect2(0, 0, 64, 64), at, shown.turn, Color(2, 2, 2, fade), zoom)
+	sprite(TUNNEL_ROCKS[shown.kind], Rect2(0, 0, 64, 64), at, shown.turn, Color(1, 1, 1, fade), zoom)
 
 func _light_shot(shot: Dictionary) -> void:
 	var from := _place(shot.lane, shot.depth)
 	var to := _place(shot.lane, shot.depth + 0.7)
-	var color := Color("ffbe3c") if chain >= FIVE_GUNS else Color("3cdce6")
+	var color := Color("ffb547") if chain >= FIVE_GUNS else Color("36b5f5")
 	var zoom := _zoom(shot.depth)
 	_bar(from, to, SHADOW, 13.0 * zoom + 3.0)
 	_bar(from, to, color, 8.0 * zoom + 1.5)
@@ -549,8 +557,8 @@ func _light_shot(shot: Dictionary) -> void:
 
 func _ship_color() -> Color:
 	if chain >= FIVE_GUNS:
-		return Color("ffb032")
-	return Color("78ffeb") if chain >= THREE_GUNS else Color("3cbeff")
+		return Color("ffb547")
+	return Color("25e9b4") if chain >= THREE_GUNS else Color("36b5f5")
 
 func _is_ship_visible() -> bool:
 	return phase != Phase.FINISHED or (did_well and finished_for < 1.15)
@@ -585,7 +593,7 @@ func _paint_ship() -> void:
 		var strength := minf(1.0, safe_for * 3.0)
 		glow(at, 46, TEAL, 0.35 * strength)
 		dashed_circle(at, 38, Color(LIGHT_TEAL, 0.95 * strength))
-	sprite(SHIP, Rect2(192 if shooting else 0, 0, 64, 71), at, facing + tilt, Color(1.45, 1.45, 1.45), _ship_zoom())
+	sprite(SHIP, Rect2(192 if shooting else 0, 0, 64, 71), at, facing + tilt, Color.WHITE, _ship_zoom())
 
 func _light_trail(color: Color) -> void:
 	for band in [[13.0, 0.5, color], [5.0, 1.0, color], [2.0, 1.0, color.lerp(Color.WHITE, 0.6)]]:

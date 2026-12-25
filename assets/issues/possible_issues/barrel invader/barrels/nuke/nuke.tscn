@@ -136,9 +136,10 @@ radial_accel_max = -63.38
 scale_amount_min = 0.0
 scale_amount_max = 6.0
 scale_amount_curve = SubResource("Curve_2olap")
-color = Color(0.603922, 0.917647, 0.92549, 1)
+color = Color(0.796078, 0.858824, 0.988235, 1)
 
 [node name="Sprite2D" type="Sprite2D" parent="Sprite2D"]
+modulate = Color(1, 1, 1, 0.5)
 position = Vector2(0, 1.33333)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("4_vs5ps")

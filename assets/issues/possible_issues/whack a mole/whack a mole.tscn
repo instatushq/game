@@ -413,7 +413,7 @@ grow_horizontal = 2
 grow_vertical = 2
 scale = Vector2(0.8, 0.8)
 script = ExtResource("2_00j50")
-progress_bar_color = Color(0.219608, 0.607843, 0.705882, 1)
+progress_bar_color = Color(0.505882, 0.584314, 0.870588, 1)
 metadata/_edit_use_anchors_ = true
 
 [node name="AnimatedSprite2D" type="Sprite2D" parent="GameNode/Game"]

@@ -18,7 +18,6 @@ hp_loss_per_issue_segment_failed = 4
 [node name="Game" type="Node2D" parent="."]
 script = ExtResource("2_game")
 duration = 45.0
-nebula_offset = Vector2(-220, -115)
 
 [node name="Camera2D" type="Camera2D" parent="."]
 

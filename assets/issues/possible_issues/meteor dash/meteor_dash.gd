@@ -171,8 +171,8 @@ func _run_blasts(delta: float) -> void:
 			continue
 		blast.done = true
 		explosion(blast.at, NUKE_EXPLOSION, 2.0)
-		ring(blast.at, BLAST, Color("ffe27a"), 3.0)
-		sparks(blast.at, 60, [Color("ffe27a"), Color("ff8a3f"), Color.WHITE], 90)
+		ring(blast.at, BLAST, Color("ffe2a0"), 3.0)
+		sparks(blast.at, 60, [Color("ffe2a0"), Color("ff4d4f"), Color.WHITE], 90)
 		sound("blast", 1.0, -4.0)
 		shake = 0.8
 		var broken := 0
@@ -290,12 +290,12 @@ func paint() -> void:
 	for shown in rocks:
 		rock(shown.kind, shown.at, shown.turn)
 	for bomb in bombs:
-		glow(bomb.at, 46, Color("ffd23f"), 0.36 + sin(clock * 8.0) * 0.1)
+		glow(bomb.at, 46, Color("ffb547"), 0.36 + sin(clock * 8.0) * 0.1)
 		sprite(YELLOW_BARREL, Rect2(0, 0, 34, 40), bomb.at)
 	for shown in fires:
 		fire(shown.at, shown.speed.angle(), shown.seed)
 	if holding and phase == Phase.PLAYING:
-		corners(_dash_end(), Vector2(20, 20), LIGHT_TEAL if charge >= 1.0 else Color("ff5a68"))
+		corners(_dash_end(), Vector2(20, 20), LIGHT_TEAL if charge >= 1.0 else Color("ff4d4f"))
 	paint_bonus(hero_at)
 	_paint_hero()
 	paint_effects()
@@ -305,8 +305,8 @@ func paint() -> void:
 func _paint_lane() -> void:
 	var to := _dash_end()
 	var ready := charge >= 1.0
-	var color := LIGHT_TEAL if ready else Color("ff5a68")
-	var fill := Color("50ffe1") if ready else Color("ff3b4e")
+	var color := LIGHT_TEAL if ready else Color("ff4d4f")
+	var fill := Color("25e9b4") if ready else Color("ff4d4f")
 	var side := (to - hero_at).normalized().orthogonal() * LANE
 	_canvas.draw_polygon([hero_at + side, to + side, to - side, hero_at - side], [Color(fill, 0.42), Color(fill, 0.1), Color(fill, 0.1), Color(fill, 0.42)])
 	_canvas.draw_line(hero_at + side, to + side, color, 2.0)
@@ -317,7 +317,7 @@ func _paint_lane() -> void:
 
 func _paint_streak(streak: Dictionary) -> void:
 	var fade: float = 1.0 - streak.age / 0.35
-	for band in [[34.0, Color("1a8f94"), 0.2], [22.0, TEAL, 0.32], [10.0, LIGHT_TEAL, 0.6], [3.0, Color.WHITE, 1.0]]:
+	for band in [[34.0, Color("007a68"), 0.2], [22.0, TEAL, 0.32], [10.0, LIGHT_TEAL, 0.6], [3.0, Color.WHITE, 1.0]]:
 		var side: Vector2 = (streak.to - streak.from).normalized().orthogonal() * band[0] / 2.0
 		if side == Vector2.ZERO:
 			continue
@@ -344,7 +344,7 @@ func _paint_hero() -> void:
 		var back := (hero_at - dash_to).normalized()
 		for i in range(5, 0, -1):
 			hero_shadow(pose, frame, hero_at + back * i * 14.0, tilt, facing_left, Color(LIGHT_TEAL, 0.35 - 0.05 * i))
-	glow(hero_at, 62 if dashing else 46, Color("ff3b4e") if hurt_for > 0.0 else TEAL, 0.35)
+	glow(hero_at, 62 if dashing else 46, Color("ff4d4f") if hurt_for > 0.0 else TEAL, 0.35)
 	hero(pose, frame, hero_at, tilt, facing_left)
 	_paint_charge(hero_at + Vector2(0, 54))
 	if safe_for > 0.2:
@@ -353,8 +353,8 @@ func _paint_hero() -> void:
 func _paint_charge(at: Vector2) -> void:
 	for i in 3:
 		var left := (at + Vector2(-15 + i * 10, 0)).round()
-		_canvas.draw_rect(Rect2(left, Vector2(8, 5)), Color("0b1c52"))
-		_canvas.draw_rect(Rect2(left + Vector2.ONE, Vector2(6, 3)), Color("27407c"))
+		_canvas.draw_rect(Rect2(left, Vector2(8, 5)), Color("070918"))
+		_canvas.draw_rect(Rect2(left + Vector2.ONE, Vector2(6, 3)), Color("091e4d"))
 		var full := clampf(charge - i, 0.0, 1.0)
 		if full > 0.0:
 			_canvas.draw_rect(Rect2(left + Vector2.ONE, Vector2(roundf(6.0 * full), 3)), LIGHT_TEAL)

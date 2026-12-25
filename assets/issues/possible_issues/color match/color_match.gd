@@ -34,11 +34,11 @@ enum COLOR_MATCH_COLOR {
 var current_selected_node = null
 
 const colors_values = {
-	COLOR_MATCH_COLOR.RED: Color("#CC3D94"),
-	COLOR_MATCH_COLOR.BLUE: Color("#3159BA"),
-	COLOR_MATCH_COLOR.YELLOW: Color("#CC3D40"),
-	COLOR_MATCH_COLOR.GREEN: Color("#23DEBC"),
-	COLOR_MATCH_COLOR.PURPLE: Color("#02B4CF")
+	COLOR_MATCH_COLOR.RED: Color("#FFB547"),
+	COLOR_MATCH_COLOR.BLUE: Color("#2684CE"),
+	COLOR_MATCH_COLOR.YELLOW: Color("#FF4D4F"),
+	COLOR_MATCH_COLOR.GREEN: Color("#25E9B4"),
+	COLOR_MATCH_COLOR.PURPLE: Color("#F7F8F8")
 }
 
 var assigned_left_colors: Dictionary = {}
@@ -222,7 +222,7 @@ func _show_wrong_pick(button: Button) -> void:
 func _draw_signs(signs: Signs) -> void:
 	var middle := roundf(signs.size.x / signs.unit / 2.0)
 	for i in ROUNDS:
-		var color := Color("28406e")
+		var color := Color("0a4ca0")
 		if i < rounds_done:
 			color = PixelInk.TEAL
 		elif i == rounds_done:
@@ -235,7 +235,7 @@ func _draw_signs(signs: Signs) -> void:
 	var left := clampf(1.0 - round_time / _quick_time(), 0.0, 1.0)
 	if left > 0.0:
 		signs.ink.words_centered("Quick +%d%%" % QUICK_POWER, Vector2(middle, 48), PixelInk.GOLD, 1.5, true)
-		signs.ink.block(Vector2(middle - 36, 53), Vector2(72, 4), Color("3b3320"))
+		signs.ink.block(Vector2(middle - 36, 53), Vector2(72, 4), Color("3a1a10"))
 		signs.ink.block(Vector2(middle - 36, 53), Vector2(roundf(72.0 * left), 4), PixelInk.GOLD)
 
 func _draw_wrong_pick(signs: Signs) -> void:
@@ -245,7 +245,7 @@ func _draw_wrong_pick(signs: Signs) -> void:
 		var at := parent.screen_place(button, button.size / 2.0).round()
 		if at.y < top.y:
 			top = at
-		signs.glow(at, 46, Color("ff3c54"), 0.7 * strength)
+		signs.glow(at, 46, Color("ff4d4f"), 0.7 * strength)
 		signs.ink.corners(at, Vector2(13, 9), Color(PixelInk.PALE_RED, strength))
 	signs.ink.words_centered("Not the same", top - Vector2(0, 20), Color(PixelInk.PALE_RED, strength), 1.5, true)
 

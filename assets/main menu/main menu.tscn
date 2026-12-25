@@ -1,12 +1,11 @@
 [gd_scene load_steps=96 format=3 uid="uid://e3terh5nct76"]
 
+[ext_resource type="Script" path="res://assets/environment/drawn_sky.gd" id="30_sky"]
+[ext_resource type="Texture2D" path="res://assets/internal ship/moon.png" id="31_moon"]
 [ext_resource type="Script" uid="uid://cyvhedqbrq845" path="res://assets/main menu/main_menu.gd" id="1_plx4y"]
 [ext_resource type="PackedScene" uid="uid://do5khegs2en1m" path="res://assets/main menu/transition_screen.tscn" id="2_5x655"]
-[ext_resource type="Texture2D" uid="uid://75g4xbuv33xr" path="res://assets/environment/backgrounds/galaxy1.png" id="2_wyofo"]
-[ext_resource type="Texture2D" uid="uid://66vjhmpo6mu8" path="res://assets/environment/backgrounds/galaxy2.png" id="3_8kyfx"]
-[ext_resource type="Texture2D" uid="uid://dcnhyyeq5nybm" path="res://assets/internal ship/Fixed ship animationt.png" id="3_gg27b"]
+[ext_resource type="Texture2D" uid="uid://cqu457qyich1c" path="res://assets/main menu/interior.png" id="3_gg27b"]
 [ext_resource type="Script" uid="uid://ccka2jdoupg3" path="res://assets/main menu/main menu camera.gd" id="3_k5jlq"]
-[ext_resource type="Texture2D" uid="uid://b08qkhhb12xhr" path="res://assets/main menu/light.png" id="5_5x655"]
 [ext_resource type="FontFile" uid="uid://bxyhcqr4at0jk" path="res://fonts/munro-small.ttf" id="5_tf0ie"]
 [ext_resource type="Texture2D" uid="uid://cif0qsjolivhl" path="res://assets/main menu/game logo.png" id="7_8kyfx"]
 [ext_resource type="Script" uid="uid://cxony63smiav4" path="res://assets/main menu/menu_astronaut.gd" id="7_gg27b"]
@@ -21,7 +20,6 @@
 [ext_resource type="Script" uid="uid://d4gil8ff4qhto" path="res://assets/main menu/source door.gd" id="14_q0afn"]
 [ext_resource type="Texture2D" uid="uid://bmwg8e33sqa8n" path="res://assets/astronaut/sprites/idle anim.png" id="15_k0scp"]
 [ext_resource type="Texture2D" uid="uid://djhcmflioy788" path="res://assets/main menu/github logo.png" id="15_q0afn"]
-[ext_resource type="Texture2D" uid="uid://b8jx5gok84hjm" path="res://assets/astronaut/textures/helmet light.png" id="16_hbnyu"]
 [ext_resource type="PackedScene" uid="uid://dpim8avsm75oe" path="res://assets/audio/ambience.tscn" id="17_q7ux3"]
 [ext_resource type="Shader" uid="uid://c80jc2w25k2mw" path="res://assets/HUD/glitch.gdshader" id="18_k0scp"]
 [ext_resource type="AudioStream" uid="uid://diagdagsrtodi" path="res://assets/audio/FX/menu hover.ogg" id="18_q7ux3"]
@@ -125,24 +123,6 @@ animations = [{
 "name": &"default",
 "speed": 7.0
 }]
-
-[sub_resource type="Gradient" id="Gradient_gbqc6"]
-colors = PackedColorArray(1, 1, 1, 1, 1, 1, 1, 1)
-
-[sub_resource type="GradientTexture2D" id="GradientTexture2D_3ke6k"]
-gradient = SubResource("Gradient_gbqc6")
-fill_from = Vector2(0, 1)
-fill_to = Vector2(0, 0)
-
-[sub_resource type="Gradient" id="Gradient_tf0ie"]
-offsets = PackedFloat32Array(0, 0.697034)
-colors = PackedColorArray(1, 1, 1, 1, 0, 0, 0, 1)
-
-[sub_resource type="GradientTexture2D" id="GradientTexture2D_5x655"]
-gradient = SubResource("Gradient_tf0ie")
-fill = 1
-fill_from = Vector2(0.478632, 0.497863)
-fill_to = Vector2(0, 0)
 
 [sub_resource type="Gradient" id="Gradient_gg27b"]
 offsets = PackedFloat32Array(0, 0.0603248, 0.50116, 0.944316, 1)
@@ -493,23 +473,12 @@ RichTextLabel/fonts/normal_font = ExtResource("5_tf0ie")
 
 [node name="Main Menu" type="Node2D"]
 script = ExtResource("1_plx4y")
-ambience_light_on_hover = 25.0
 
-[node name="Backgrounds" type="Node2D" parent="."]
-light_mask = 0
-position = Vector2(-210, 0)
-
-[node name="Galaxy" type="Sprite2D" parent="Backgrounds"]
-modulate = Color(1, 1, 1, 0.6)
-light_mask = 0
-position = Vector2(98, 4)
-rotation = -0.308859
-texture = ExtResource("2_wyofo")
-
-[node name="Galaxy 2" type="Sprite2D" parent="Backgrounds"]
-light_mask = 0
-position = Vector2(507, -139)
-texture = ExtResource("3_8kyfx")
+[node name="Sky" type="Node2D" parent="."]
+script = ExtResource("30_sky")
+picture = ExtResource("31_moon")
+picture_place = Vector2(690, 60)
+star_speed = 0.0
 
 [node name="Transition Screen" parent="." instance=ExtResource("2_5x655")]
 start_dark = true
@@ -526,58 +495,16 @@ margin = Vector2(17, 15)
 [node name="Ship" type="Node2D" parent="."]
 
 [node name="Body" type="AnimatedSprite2D" parent="Ship"]
-modulate = Color(0.277528, 0.277528, 0.277528, 1)
-light_mask = 3
 position = Vector2(2, 2)
 sprite_frames = SubResource("SpriteFrames_fefhc")
 autoplay = "default"
 frame_progress = 0.0504215
 
 [node name="Logo" type="Sprite2D" parent="Ship/Body"]
-modulate = Color(0.646029, 0.646029, 0.646029, 1)
-light_mask = 3
+modulate = Color(0.223529, 0.298039, 0.384314, 1)
 position = Vector2(47, -31)
 scale = Vector2(0.08, 0.08)
 texture = ExtResource("7_8kyfx")
-
-[node name="Lights" type="Node2D" parent="Ship/Body"]
-
-[node name="Mini TV" type="PointLight2D" parent="Ship/Body/Lights"]
-position = Vector2(-2, 17)
-scale = Vector2(0.28125, 0.203125)
-energy = 2.0
-range_layer_max = 10
-range_item_cull_mask = 2
-shadow_filter = 2
-shadow_filter_smooth = 64.0
-texture = SubResource("GradientTexture2D_3ke6k")
-offset = Vector2(0, 2)
-
-[node name="Ambience" type="PointLight2D" parent="Ship/Body/Lights"]
-position = Vector2(0, -21)
-scale = Vector2(0.28125, 0.203125)
-color = Color(0.00647834, 0.079596, 0.0758839, 1)
-energy = 2.0
-shadow_filter = 2
-shadow_filter_smooth = 64.0
-texture = SubResource("GradientTexture2D_5x655")
-texture_scale = 12.0
-
-[node name="Door" type="PointLight2D" parent="Ship/Body/Lights"]
-position = Vector2(-86, 33)
-scale = Vector2(0.28125, 0.203125)
-energy = 5.0
-shadow_filter = 2
-shadow_filter_smooth = 64.0
-texture = SubResource("GradientTexture2D_5x655")
-texture_scale = 6.0
-
-[node name="PointLight2D" type="PointLight2D" parent="Ship/Body/Lights"]
-position = Vector2(-1, 11)
-color = Color(0.396078, 0.866667, 0.964706, 1)
-energy = 6.0
-texture = ExtResource("5_5x655")
-texture_scale = 0.26
 
 [node name="CPUParticles2D" type="CPUParticles2D" parent="Ship/Body"]
 position = Vector2(-8, 23)
@@ -591,10 +518,11 @@ gravity = Vector2(0, 0)
 initial_velocity_min = 2.0
 initial_velocity_max = 4.0
 scale_amount_min = 0.4
-color = Color(0.849248, 0.974613, 1, 1)
+color = Color(0.223529, 0.298039, 0.384314, 1)
 color_ramp = SubResource("Gradient_gg27b")
 
 [node name="Sprite2D" type="Sprite2D" parent="Ship/Body"]
+modulate = Color(0.211765, 0.709804, 0.960784, 1)
 position = Vector2(33.75, 6)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("9_l7adx")
@@ -618,7 +546,7 @@ focus_neighbor_left = NodePath("../Node2D/Options")
 mouse_default_cursor_shape = 2
 theme = SubResource("Theme_5x655")
 theme_type_variation = &"FlatButton"
-theme_override_colors/font_color = Color(0.490678, 0.658641, 0.805926, 1)
+theme_override_colors/font_color = Color(0.968627, 0.972549, 0.972549, 1)
 text = "START GAME"
 icon_alignment = 1
 
@@ -630,7 +558,7 @@ offset_right = 64.08
 offset_bottom = 21.01
 mouse_filter = 2
 mouse_default_cursor_shape = 2
-color = Color(0, 0, 0, 0.403922)
+color = Color(0.14902, 0.517647, 0.807843, 1)
 
 [node name="Leaderboard" type="Button" parent="Ship/Control"]
 custom_minimum_size = Vector2(65, 0)
@@ -644,11 +572,11 @@ focus_neighbor_top = NodePath("../Start Game")
 mouse_default_cursor_shape = 2
 theme = SubResource("Theme_5x655")
 theme_type_variation = &"FlatButton"
-theme_override_colors/font_color = Color(0.490678, 0.658641, 0.805926, 1)
+theme_override_colors/font_color = Color(0.968627, 0.972549, 0.972549, 1)
 icon_alignment = 1
 
 [node name="TextureRect" type="TextureRect" parent="Ship/Control/Leaderboard"]
-modulate = Color(0, 0, 0, 0.403922)
+modulate = Color(0.0392157, 0.298039, 0.627451, 1)
 show_behind_parent = true
 layout_mode = 0
 offset_left = -232.0
@@ -680,7 +608,7 @@ focus_neighbor_right = NodePath("../../Start Game")
 mouse_default_cursor_shape = 2
 theme = SubResource("Theme_tf0ie")
 theme_type_variation = &"FlatButton"
-theme_override_colors/font_color = Color(0.529412, 0.662745, 0.784314, 1)
+theme_override_colors/font_color = Color(0.968627, 0.972549, 0.972549, 1)
 text = "Options"
 icon_alignment = 1
 
@@ -694,7 +622,7 @@ focus_neighbor_bottom = NodePath("../SFX")
 mouse_default_cursor_shape = 2
 theme = SubResource("Theme_tf0ie")
 theme_type_variation = &"FlatButton"
-theme_override_colors/font_color = Color(0.529412, 0.662745, 0.784314, 1)
+theme_override_colors/font_color = Color(0.968627, 0.972549, 0.972549, 1)
 text = "Music: ON"
 icon_alignment = 1
 
@@ -708,12 +636,12 @@ focus_neighbor_top = NodePath("../Music")
 mouse_default_cursor_shape = 2
 theme = SubResource("Theme_tf0ie")
 theme_type_variation = &"FlatButton"
-theme_override_colors/font_color = Color(0.529412, 0.662745, 0.784314, 1)
+theme_override_colors/font_color = Color(0.968627, 0.972549, 0.972549, 1)
 text = "SFX: ON"
 icon_alignment = 1
 
 [node name="TextureRect" type="TextureRect" parent="Ship/Control/Node2D"]
-modulate = Color(0, 0, 0, 0.403922)
+modulate = Color(0.0392157, 0.298039, 0.627451, 1)
 show_behind_parent = true
 offset_left = -70.5
 offset_top = -13.0
@@ -722,10 +650,9 @@ offset_bottom = 33.0
 mouse_filter = 2
 texture = ExtResource("10_aqpky")
 
-[node name="Source" type="Node2D" parent="Ship/Control" node_paths=PackedStringArray("light")]
+[node name="Source" type="Node2D" parent="Ship/Control"]
 position = Vector2(30, 23)
 script = ExtResource("14_q0afn")
-light = NodePath("../../Body/Lights/Door")
 
 [node name="LinkButton" type="LinkButton" parent="Ship/Control/Source"]
 offset_left = -108.0
@@ -784,18 +711,7 @@ shape = SubResource("CapsuleShape2D_gg27b")
 [node name="SpriteContainer" type="Node2D" parent="Astronaut"]
 position = Vector2(-4, -3)
 
-[node name="PointLight2D" type="PointLight2D" parent="Astronaut/SpriteContainer"]
-position = Vector2(0, -9)
-rotation = -0.698132
-scale = Vector2(0.5, 0.5)
-color = Color(0, 0.176471, 0.4, 0.227451)
-energy = 16.0
-texture = ExtResource("16_hbnyu")
-offset = Vector2(55, 50)
-texture_scale = 0.35
-
 [node name="Sprite" type="AnimatedSprite2D" parent="Astronaut/SpriteContainer"]
-modulate = Color(0.278431, 0.278431, 0.278431, 1)
 position = Vector2(-11, -5)
 scale = Vector2(0.51, 0.51)
 sprite_frames = SubResource("SpriteFrames_03fpy")

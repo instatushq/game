@@ -1,7 +1,7 @@
 extends MiniGame
 
 const SATELLITES := preload("res://assets/issues/possible_issues/shared/sprites/satellites.png")
-const SATELLITE_GLOWS: Array[Color] = [Color("4f9dff"), Color("ff5fae"), Color("ffb52e"), Color("8f5bff"), Color("8fd92b"), Color("6a74e6"), Color("9fd0ff")]
+const SATELLITE_GLOW := Color("2684ce")
 const SATELLITE_PACES: Array[float] = [6.0, 3.0, 3.0, 4.0, 5.0, 8.0, 6.0]
 const SATELLITE_FRAMES: int = 8
 const DRIFT: float = 16.0
@@ -216,9 +216,9 @@ func _add_ahead() -> void:
 	satellites = satellites.filter(func(satellite): return satellite.x >= oldest)
 
 func _add_satellite(at: Vector2) -> void:
-	var design := randi() % SATELLITE_GLOWS.size()
+	var design := randi() % SATELLITE_PACES.size()
 	if not satellites.is_empty() and design == satellite_looks[satellites[-1]].design:
-		design = (design + 1) % SATELLITE_GLOWS.size()
+		design = (design + 1) % SATELLITE_PACES.size()
 	satellite_looks[at] = {"design": design, "start": randf() * 8.0, "period": randf_range(2.8, 3.8), "calm": 0.0, "held": false, "hooked_for": INF, "free_for": INF}
 	satellites.append(at)
 
@@ -309,7 +309,7 @@ func _paint_satellite(satellite: Vector2, on: bool, aimed: bool) -> void:
 	var at := _drawn_at(satellite)
 	var look := satellite_looks[satellite]
 	var design: int = look.design
-	glow(at, 90 if on else 62, TEAL if on else SATELLITE_GLOWS[design], 0.62 if on else (0.5 if aimed else 0.3))
+	glow(at, 90 if on else 62, TEAL if on else SATELLITE_GLOW, 0.62 if on else (0.5 if aimed else 0.3))
 	if aimed and not on:
 		corners(at + Vector2(-1, -2), Vector2(54, 37))
 	var frame := int((clock + look.start) * SATELLITE_PACES[design]) % SATELLITE_FRAMES
@@ -319,7 +319,7 @@ func _paint_satellite(satellite: Vector2, on: bool, aimed: bool) -> void:
 
 func _paint_barrel(barrel: Dictionary) -> void:
 	var at: Vector2 = barrel.at + Vector2(0, roundf(sin(clock * 3.0 + barrel.seed) * 3.0))
-	glow(at, 46, Color("ff4a4a") if barrel.red else Color("58d8ff"), 0.36)
+	glow(at, 46, Color("ff4d4f") if barrel.red else Color("2684ce"), 0.36)
 	sprite(RED_BARREL if barrel.red else BLUE_BARREL, BARREL_CELL, at)
 
 func _paint_hero(done: bool) -> void:
@@ -342,8 +342,8 @@ func _paint_hero(done: bool) -> void:
 		hero_shadow(pose, frame, ghosts[i], tilt, false, Color(TEAL, 0.24 - 0.02 * i))
 	if hooked:
 		cable(_drawn_at(hook_at) + HOOK, hero_at + HAND)
-	glow(hero_at, 46, Color("ff3b4e") if hurt_for > 0.0 else TEAL, 0.3)
-	hero(pose, frame, hero_at, tilt, false, 0.62 if safe_for > 0.0 else 1.0)
+	glow(hero_at, 46, Color("ff4d4f") if hurt_for > 0.0 else TEAL, 0.3)
+	hero(pose, frame, hero_at, tilt, false, 0.85 if safe_for > 0.0 else 1.0)
 	if safe_for > 0.0:
 		dashed_circle(hero_at + Vector2(3, 6), 42)
 
@@ -353,7 +353,7 @@ func _paint_wall() -> void:
 		return
 	var left := roundf(edge - 60.0)
 	if left > 0:
-		_canvas.draw_rect(Rect2(0, 0, left, size.y), Color(0.478, 0.122, 0.173, 0.85))
+		_canvas.draw_rect(Rect2(0, 0, left, size.y), Color("6b1530d9"))
 	var drift := roundf(fposmod(clock * 46.0, 375.0))
 	_canvas.draw_texture(FIRE_WALL, Vector2(left, -drift))
 	_canvas.draw_texture(FIRE_WALL, Vector2(left, 375.0 - drift))
