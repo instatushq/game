@@ -27,6 +27,10 @@ To generate a new build, run:
 
 This compiles the game and prepares it for deployment.
 
+The game ships with its own smaller build of Godot 4.4.1, without 3D and other parts it doesn't use. If a new mini game needs one of those parts, turn it on and rebuild the engine with [`engine/build.sh`](engine/build.sh).
+
+Mini games and music download after the menu shows. List new mini games in `assets/later/later.tscn`.
+
 ### 👽 Contribute
 
 Help us make the game better! 
