@@ -55,6 +55,7 @@ var next_wave: float = 0.4
 var next_shot: float = 0.0
 var chain: int = 0
 var toward_power: int = 0
+var broken: int = 0
 var message: String = ""
 var message_color: Color
 var message_for: float = 0.0
@@ -138,6 +139,12 @@ func on_finish() -> void:
 	rocks.clear()
 	arriving.clear()
 	shots.clear()
+
+func result_words() -> String:
+	return score_words(Issue.count_of(broken, "rock"), "miss", "misses")
+
+func result_place() -> Vector2:
+	return _middle() + Vector2(0, 66)
 
 func _pace() -> float:
 	return (3.7 + 3.0 * played / duration) * (1.0 + level * 0.13)
@@ -294,6 +301,7 @@ func _move_shots(delta: float) -> void:
 func _break(target: Dictionary) -> void:
 	target.gone = true
 	chain += 1
+	broken += 1
 	var at := _place(target.lane, target.depth)
 	var zoom := _zoom(target.depth)
 	var color: Color = ORANGE if target.orange else _tint(target.depth, "light")
@@ -317,16 +325,26 @@ func _break(target: Dictionary) -> void:
 
 func _let_through(target: Dictionary) -> void:
 	target.gone = true
-	if chain >= THREE_GUNS:
-		_say("Guns lost", Color("ff8a96"))
-	chain = 0
 	var at := _place(target.lane, 0.0)
+	if safe_for > 0.0:
+		sparks(at, 10, [LIGHT_TEAL, TEAL, Color.WHITE], 40)
+		return
+	_drop_guns()
 	_add_light(target, RED, true)
 	if shake <= 0.0:
 		nudge_direction = Vector2.from_angle(target.lane / LANES * TAU)
 	mistake(at)
 	_signs[-1].at = at.lerp(_middle(), 0.16)
 	sparks(at, 14, [RED, Color("ffb0a0"), Color("8f86a8")], 60)
+
+func _drop_guns() -> void:
+	if chain >= FIVE_GUNS:
+		chain = THREE_GUNS
+		_say("Three guns left", Color("ff8a96"))
+		return
+	if chain >= THREE_GUNS:
+		_say("One gun left", Color("ff8a96"))
+	chain = 0
 
 func _add_light(target: Dictionary, color: Color, missed: bool = false) -> void:
 	lights.append({"lane": target.lane, "depth": target.depth, "color": color, "missed": missed, "age": 0.0, "life": 0.8 if missed else 0.55})
@@ -563,6 +581,10 @@ func _paint_ship() -> void:
 	var at := _place(ship_lane, _ship_depth())
 	var shooting := phase == Phase.PLAYING and next_shot > FIRE_EVERY * 0.5
 	var facing := (hole - at).angle() + PI / 2.0
+	if safe_for > 0.0 and phase == Phase.PLAYING:
+		var strength := minf(1.0, safe_for * 3.0)
+		glow(at, 46, TEAL, 0.35 * strength)
+		dashed_circle(at, 38, Color(LIGHT_TEAL, 0.95 * strength))
 	sprite(SHIP, Rect2(192 if shooting else 0, 0, 64, 71), at, facing + tilt, Color(1.45, 1.45, 1.45), _ship_zoom())
 
 func _light_trail(color: Color) -> void:
@@ -582,8 +604,6 @@ func _paint_words() -> void:
 		words(str(chain), hole + Vector2(0, 7), GOLD if chain >= FIVE_GUNS else Color.WHITE, true, 3 if chain >= THREE_GUNS else 2)
 	if message_for > 0.0 and phase == Phase.PLAYING:
 		words(message, Vector2(size.x / 2.0, size.y - 12.0), Color(message_color, minf(1.0, message_for * 3.0)), true, 3)
-	if celebrating() and finished_for > 0.3:
-		words("Fixed!", _middle() + Vector2(0, 66), LIGHT_TEAL, true, 5)
 	if phase == Phase.READY:
 		_paint_hint()
 

@@ -66,5 +66,5 @@ func _nuke_explosion(body: Node2D, intensity: ExplosionNuke.ExplosionIntensity) 
 func _tnt_explosion(body: Node2D, intensity: ExplosionNuke.ExplosionIntensity) -> void:
 	on_contact_explosion.emit(body, EXPLOSION_TYPE.TNT, intensity)
 
-func on_segment_progress() -> void:
-	game_manager.parent_issue.on_issue_segment_success()
+func break_for(power: int) -> void:
+	game_manager.add_broken_barrel(self, power)

@@ -10,6 +10,8 @@ const LANE: float = 19.0
 const SLOW_MUSIC := preload("res://assets/audio/background/music_slow.ogg")
 const SLOW_MUSIC_PITCH: float = 0.72
 
+const LONG_DASH: int = 6
+
 @export var rock_power: int = 1
 
 var hero_at: Vector2
@@ -26,6 +28,7 @@ var next_rock: float = 0.0
 var next_fire: float = 3.0
 var next_bomb: float = 6.0
 var run: int = 0
+var smashed: int = 0
 var music_slow: float = 0.0
 var _slow_music := AudioStreamPlayer.new()
 
@@ -155,6 +158,9 @@ func _near_path(at: Vector2, from: Vector2, to: Vector2) -> float:
 func _break(target: Dictionary) -> void:
 	target.gone = true
 	run += 1
+	smashed += 1
+	if run == LONG_DASH:
+		bonus(LONG_DASH, "%d in one dash" % LONG_DASH, hero_at)
 	rock_pieces(target.at)
 	sound("smash", 0.9 + minf(run, 8) * 0.08, -3.0)
 
@@ -202,9 +208,9 @@ func _add_more(delta: float) -> void:
 		for i in randi_range(2, 3):
 			_add_rock(at + Vector2(randf_range(-44, 44), randf_range(-44, 44)))
 	if next_fire <= 0.0:
-		var pace: float = by_level([1.8, 1.6, 1.15, 0.85])
+		var pace: float = by_level([1.8, 1.6, 1.15, 1.9])
 		next_fire = lerpf(pace, pace * 0.6, played / duration)
-		_add_fire()
+		_add_fires(by_level([1, 1, 1, 3]))
 	if next_bomb <= 0.0 and bombs.size() < 2:
 		next_bomb = randf_range(6.0, 9.0)
 		bombs.append({"at": _outside(), "to": _inside(Vector2(randf() * size.x, randf() * size.y), 70.0), "gone": false})
@@ -225,11 +231,14 @@ func _add_rock(at: Vector2) -> void:
 		"gone": false,
 	})
 
-func _add_fire() -> void:
-	var at := _outside()
-	var way := (hero_at + Vector2(randf_range(-40, 40), randf_range(-40, 40)) - at).normalized()
-	var pace: float = by_level([130, 140, 165, 190])
-	fires.append({"at": at, "speed": way * randf_range(0.85, 1.15) * pace, "seed": randf(), "gone": false})
+func _add_fires(count: int) -> void:
+	var from := _outside()
+	var way := (hero_at + Vector2(randf_range(-40, 40), randf_range(-40, 40)) - from).normalized()
+	var pace: float = by_level([130, 140, 165, 190]) * randf_range(0.85, 1.15)
+	for i in count:
+		var place := i - (count - 1) / 2.0
+		var at := from + way.orthogonal() * place * 46.0 - way * absf(place) * 34.0
+		fires.append({"at": at, "speed": way * pace, "seed": randf(), "gone": false})
 
 func _move_rocks(delta: float) -> void:
 	for moving in rocks:
@@ -266,6 +275,12 @@ func on_finish() -> void:
 func on_good_finish() -> void:
 	celebrate(hero_at)
 
+func result_words() -> String:
+	return score_words(Issue.count_of(smashed, "rock"), "hit")
+
+func result_place() -> Vector2:
+	return below_hero(hero_at)
+
 func paint() -> void:
 	if holding and phase == Phase.PLAYING:
 		_canvas.draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.157, 0.55, 0.16))
@@ -281,6 +296,7 @@ func paint() -> void:
 		fire(shown.at, shown.speed.angle(), shown.seed)
 	if holding and phase == Phase.PLAYING:
 		corners(_dash_end(), Vector2(20, 20), LIGHT_TEAL if charge >= 1.0 else Color("ff5a68"))
+	paint_bonus(hero_at)
 	_paint_hero()
 	paint_effects()
 	if phase == Phase.READY:
@@ -313,7 +329,6 @@ func _paint_hero() -> void:
 	if celebrating():
 		glow(hero_at, 90, TEAL, 0.45)
 		hero("up", 4, hero_at)
-		finished_message(hero_at)
 		return
 	var pose := "idle"
 	var frame := int(clock * 6.0) % 7

@@ -178,6 +178,10 @@ outline_color = Color(0, 0, 0, 1)
 
 [node name="barrel invader" type="Node2D"]
 script = ExtResource("1_geevi")
+title = "Barrel invader"
+how_to = "Shoot the barrels"
+seconds = 60
+power = 30
 spawn_position = Vector2(0, 0)
 hide_vignette = true
 hp_revive_per_issue_segment = 4
@@ -382,6 +386,7 @@ scale = Vector2(1.8, 1.8)
 texture = ExtResource("20_yayhl")
 
 [node name="Celestials" type="ParallaxLayer" parent="Game/ParallaxBackground"]
+modulate = Color(0.34, 0.38, 0.5, 1)
 
 [node name="Small Planet" parent="Game/ParallaxBackground/Celestials" instance=ExtResource("6_0fngo")]
 position = Vector2(-81.19, -204)

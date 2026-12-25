@@ -15,7 +15,8 @@ func _ready() -> void:
 
 func _on_shot() -> void:
 	times_shot += 1
-	if times_shot >= max_shots:
+	if times_shot == max_shots:
+		barrel_body.break_for(1)
 		barrel_body.on_barrel_destroyed.emit()
 
 func _touched_ship(_body: Node2D) -> void:

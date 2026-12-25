@@ -176,8 +176,11 @@ fill_from = Vector2(0.502146, 0.454936)
 
 [node name="Issue" type="Node2D"]
 script = ExtResource("1_la0fh")
-min_hp_revive = 10
-max_hp_revive = 16
+title = "Color match"
+how_to = "Pick the same colors"
+seconds = 15
+power = 10
+shows_power_notes = true
 
 [node name="CanvasLayer" type="Node2D" parent="."]
 
@@ -635,4 +638,4 @@ zoom = Vector2(1.75, 1.75)
 script = ExtResource("7_nfmd7")
 margin = Vector2(30, 20)
 
-[connection signal="issue_countdown_finished" from="CanvasLayer/AnimatedTextureRect/ColorRect/Countdown" to="CanvasLayer/AnimatedTextureRect/ColorRect" method="_fail_issue"]
+[connection signal="issue_countdown_finished" from="CanvasLayer/AnimatedTextureRect/ColorRect/Countdown" to="CanvasLayer/AnimatedTextureRect/ColorRect" method="_on_time_up"]

@@ -1,5 +1,6 @@
 [gd_scene load_steps=118 format=3 uid="uid://cqcmv5b3uo3sc"]
 
+[ext_resource type="Script" path="res://assets/HUD/signs.gd" id="signs_script"]
 [ext_resource type="Script" uid="uid://dk8cgmg1qnahw" path="res://assets/HUD/hud.gd" id="1_lbn2g"]
 [ext_resource type="FontFile" uid="uid://bxyhcqr4at0jk" path="res://fonts/munro-small.ttf" id="3_y0j1j"]
 [ext_resource type="Script" path="res://assets/HUD/animated texture rect.gd" id="4_jggq7"]
@@ -921,6 +922,16 @@ script = ExtResource("1_lbn2g")
 score_for_complete_bar = 1000
 xp_score_color_flash = Color(0.627883, 0.866017, 0.998356, 1)
 mouse_controls = SubResource("SpriteFrames_mouse")
+
+[node name="Signs" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("signs_script")
 
 [node name="HUDUI" type="TextureRect" parent="."]
 anchors_preset = 2

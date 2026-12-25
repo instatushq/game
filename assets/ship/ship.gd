@@ -7,6 +7,7 @@ var side_movement_padding: float = 48.0
 @export var cannon_one_active: bool = true
 @export var pew_scene: PackedScene = preload("res://assets/ship/projectiles/pew.tscn")
 @export var fire_cooldown: float = 0.15
+@export var gun_gap: float = 24.0
 @export var damage_cooldown_seconds: float = 2.0
 @export_range(0.0, 100) var reduce_ship_speed_by: float = 67.0
 var is_invincible: bool = false
@@ -50,9 +51,8 @@ func _adapt_difficulty() -> void:
 
 func _on_contact_explosion(body: Node2D, _explosion_type: BarrelBody.EXPLOSION_TYPE, _intensity: ExplosionNuke.ExplosionIntensity) -> void:
 	if not (body is ExplosionNuke or body is ExplosionTNT): return
-	if is_invincible: return
-	if game_manager.parent_issue.game_manager != null:
-		game_manager.parent_issue.game_manager.ship_health.decrease_health(difficulty_manager.process_difficulty_number_increment(3))
+	if is_invincible or not game_manager.is_playing: return
+	game_manager.take_hit(difficulty_manager.process_difficulty_number_increment(3))
 
 	is_invincible = true
 	hit_animation_player.play("Took Damage")
@@ -67,10 +67,9 @@ func _on_issue_opened() -> void:
 	ship_position = mouse_position_relative_to_camera
 
 func _on_barrel_impact(_barrel: BarrelBody) -> void:
-	if is_invincible: return
+	if is_invincible or not game_manager.is_playing: return
 		
-	if game_manager.parent_issue.game_manager != null:
-		game_manager.parent_issue.game_manager.ship_health.decrease_health(difficulty_manager.process_difficulty_number_increment(3))
+	game_manager.take_hit(difficulty_manager.process_difficulty_number_increment(3))
 
 	is_invincible = true
 	hit_animation_player.play("Took Damage")
@@ -130,17 +129,24 @@ func toggle_control(new_can_control: bool) -> void:
 	can_control = new_can_control
 	rb.freeze = not new_can_control
 
-func create_pew(cannon: Node2D) -> void:
+func create_pew(cannon: Node2D, side: float = 0.0) -> void:
 	var pew: Pew = pew_scene.instantiate()
 	game_manager.add_child(pew)
-	pew.global_position = cannon.global_position
+	pew.global_position = cannon.global_position + Vector2(side, 0)
 	pew.linear_velocity = Vector2.UP * pew.speed
 	cannon_fire.play()
 
 func _fire_cannons() -> void:
 	sprites_animation_player.play("shoot")
 	if cannon_one_active:
+		_fire_guns()
+
+func _fire_guns() -> void:
+	if game_manager.two_guns_for <= 0.0:
 		create_pew(cannon_1)
+		return
+	for side in [-gun_gap, gun_gap]:
+		create_pew(cannon_1, side)
 
 func _handle_ship_tilt(input_axis: Vector2) -> void:
 	if input_axis.x > 0:

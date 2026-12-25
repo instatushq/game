@@ -26,5 +26,4 @@ func _physics_process(_delta: float) -> void:
 	meteor_herd_value_changed.emit(meteor_timer.time_left)
 
 func _on_timer_timeout() -> void:
-	var issue_issue: Issue = parent_issue.get_parent()
-	issue_issue.issue_resolved.emit()
+	parent_issue.finish_game()

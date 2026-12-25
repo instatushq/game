@@ -3,6 +3,8 @@ extends Node2D
 @onready var barrel_body: BarrelBody = get_parent()
 @export var explosion_scene: PackedScene = null
 
+var triggered: bool = false
+
 signal on_explosion_triggered
 
 func _ready() -> void:
@@ -31,5 +33,8 @@ func _spawn_explosion() -> void:
 		barrel_body.get_parent().add_child(explosion)
 
 func trigger_nuke() -> void:
-	barrel_body.on_segment_progress()
+	if triggered: return
+	triggered = true
+	barrel_body.break_for(2)
+	barrel_body.game_manager.give_two_guns()
 	on_explosion_triggered.emit()

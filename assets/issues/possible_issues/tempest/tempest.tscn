@@ -6,6 +6,10 @@
 
 [node name="Tempest" type="Node2D"]
 script = ExtResource("1_issue")
+title = "Tempest"
+how_to = "Shoot the rocks"
+seconds = 45
+power = 25
 hide_vignette = true
 hp_revive_per_issue_segment = 1
 hp_loss_per_issue_segment_failed = 4

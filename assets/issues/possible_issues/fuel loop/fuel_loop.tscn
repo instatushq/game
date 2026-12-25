@@ -6,6 +6,10 @@
 
 [node name="fuel loop" type="Node2D"]
 script = ExtResource("1_issue")
+title = "Fuel loop"
+how_to = "Circle the crystals"
+seconds = 60
+power = 30
 hide_vignette = true
 uses_mouse = true
 hp_revive_per_issue_segment = 5

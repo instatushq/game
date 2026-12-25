@@ -18,6 +18,7 @@ const REACH: float = 235.0
 const ROPE_MIN: float = 78.0
 const HOOK := Vector2(0, 23)
 const HAND := Vector2(4, -16)
+const CLEAN_SWINGS: int = 5
 
 @export var barrel_power: int = 4
 
@@ -31,10 +32,14 @@ var hook_at: Vector2
 var last_hook: Vector2
 var rope: float = 0.0
 var hanging_after_fall: bool = false
+var caught_for: float = 0.0
+var swings: int = 0
+var clean_swings: int = 0
 var wall_x: float = 0.0
 var ghosts: Array[Vector2] = []
 
 func setup() -> void:
+	bonus_top = 200.0
 	hero_at = Vector2(size.x * 0.36, 214)
 	satellites = []
 	satellite_looks = {}
@@ -76,12 +81,22 @@ func on_release() -> void:
 	if speed.y < 0:
 		speed.y -= 54.0
 	sound("move", 0.9, -8.0)
+	_count_swing()
+
+func _count_swing() -> void:
+	swings += 1
+	clean_swings += 1
+	if clean_swings % CLEAN_SWINGS == 0:
+		bonus(CLEAN_SWINGS, "%d swings, no falls" % clean_swings, hero_at)
 
 func play(delta: float) -> void:
 	if holding and not hooked:
 		on_press()
 	for i in 4:
 		_swing(delta / 4.0)
+	caught_for = maxf(0.0, caught_for - delta)
+	if hanging_after_fall and hero_at.x > hook_at.x + 62 and speed.y < 0:
+		_let_swing_on()
 	speed = speed.limit_length(TOP_SPEED)
 	_touch_barrels()
 	_add_ahead()
@@ -142,6 +157,7 @@ func _touch_barrels() -> void:
 			sparks(barrel.at, 44, FLAME, 58)
 			sound("blast", 1.2, -6.0)
 			speed = Vector2(-40, -190)
+			clean_swings = 0
 			mistake(hero_at, 1.2)
 			continue
 		explosion(barrel.at, NUKE_EXPLOSION)
@@ -154,14 +170,23 @@ func _touch_barrels() -> void:
 	barrels = barrels.filter(func(barrel): return not barrel.gone and barrel.at.x > view_x - 80)
 
 func _catch_fall() -> void:
-	mistake(Vector2(hero_at.x, SCREEN_HEIGHT - 40), 1.6)
+	clean_swings = 0
+	mistake(Vector2(hero_at.x, SCREEN_HEIGHT - 40), 2.4)
 	_hang_from(last_hook)
+	caught_for = 1.3
+	issue.issue_noted.emit("Got you!", to_screen(hero_at) + Vector2(0, 74), LIGHT_TEAL, 2.0, false)
+
+func _let_swing_on() -> void:
+	hanging_after_fall = false
+	hooked = false
+	speed = Vector2(maxf(speed.x, 190.0), -250.0)
+	sound("move", 0.9, -8.0)
 
 func _hang_from(satellite: Vector2) -> void:
 	hero_at = satellite + Vector2(-10, 112)
 	hook_at = satellite
 	rope = hero_at.distance_to(hook_at)
-	speed = Vector2(110, 0)
+	speed = Vector2(250, 0)
 	hooked = true
 	holding = false
 	hanging_after_fall = true
@@ -170,6 +195,7 @@ func _hang_from(satellite: Vector2) -> void:
 
 func _burn() -> void:
 	sparks(hero_at, 26, FLAME, 40)
+	clean_swings = 0
 	mistake(hero_at, 1.6)
 	wall_x = minf(wall_x, hero_at.x - size.x * 0.4)
 	speed.x = maxf(speed.x, 200.0)
@@ -234,6 +260,12 @@ func on_good_finish() -> void:
 	view_x = hero_at.x - size.x * 0.5
 	celebrate(hero_at)
 
+func result_words() -> String:
+	return score_words(Issue.count_of(swings, "swing"), "fall")
+
+func result_place() -> Vector2:
+	return below_hero(hero_at)
+
 func paint() -> void:
 	var done := celebrating()
 	if not done:
@@ -249,10 +281,23 @@ func paint() -> void:
 		var way := _drawn_at(next) + HOOK - hero_at
 		for i in 14:
 			_canvas.draw_rect(Rect2((to_screen(hero_at + way * (i + 1.0) / 16.0)).round(), Vector2(2, 2)), Color(LIGHT_TEAL, 0.7))
+	if caught_for > 0.0:
+		_paint_way_on()
+	paint_bonus(hero_at)
 	_paint_hero(done)
 	paint_effects()
 	if phase == Phase.READY:
 		hint(hero_at + Vector2(60, -20), [[true, "Hold to hook on"], [false, "Let go to fly"]])
+
+func _paint_way_on() -> void:
+	var strength := minf(1.0, caught_for * 2.0)
+	for i in 20:
+		var t := i / 19.0
+		var at := last_hook + Vector2(20.0 + 118.0 * t, 74.0 + 58.0 * sin(t * 3.1) - t * 26.0)
+		_canvas.draw_rect(Rect2(to_screen(at).round(), Vector2(2, 2)), Color(LIGHT_TEAL, (0.85 - 0.5 * t) * strength))
+	var tip := to_screen(last_hook + Vector2(134, 42)).round()
+	_canvas.draw_rect(Rect2(tip, Vector2(8, 2)), Color(LIGHT_TEAL, strength))
+	_canvas.draw_rect(Rect2(tip + Vector2(6, 0), Vector2(2, 8)), Color(LIGHT_TEAL, strength))
 
 func _next_after(satellite: Vector2) -> Vector2:
 	for other in satellites:
@@ -282,7 +327,6 @@ func _paint_hero(done: bool) -> void:
 		glow(hero_at, 90, TEAL, 0.45)
 		cable(_drawn_at(hook_at) + HOOK, hero_at + Vector2(2, -22))
 		hero("up", 4, hero_at)
-		finished_message(hero_at)
 		return
 	var tilt := clampf(speed.x / TOP_SPEED * 0.35, -0.3, 0.35)
 	var pose := "mid"

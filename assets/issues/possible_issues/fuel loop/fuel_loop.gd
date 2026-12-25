@@ -20,6 +20,8 @@ const MAX_WHIRLS: int = 3
 const WHIRL_LIMIT: float = 120.0
 const FULL_WHIRL: int = 5
 const FIRE_CURVE: float = 0.22
+const DEMO_TIME: float = 3.4
+const DEMO_DRAWING: float = 2.4
 
 var hero_at: Vector2
 var heading: float = -PI / 2.0
@@ -42,6 +44,7 @@ var steered_for: float = INF
 var start_at: Vector2
 var hint_at: Vector2
 var hint_radius: float = 84.0
+var crystals: int = 0
 var _sky := ColorRect.new()
 var pointer_was: Vector2 = Vector2.INF
 
@@ -57,6 +60,7 @@ func _ready() -> void:
 	_viewport.move_child(_sky, 0)
 
 func setup() -> void:
+	issue.draw_signs = _draw_demo_sign
 	hint_at = _middle() + Vector2(minf(133.0, size.x * 0.24), -48)
 	if size.x < 420:
 		hint_at = _middle() + Vector2(0, -56)
@@ -284,6 +288,7 @@ func _pay(whirl: Dictionary) -> void:
 	whirl.gems = []
 	if whirl.swallowed == 0:
 		return
+	crystals += whirl.swallowed
 	reward(POWER_BY_COUNT[mini(whirl.swallowed, FULL_WHIRL)], whirl.at)
 	ring(whirl.at, 78, Color(LIGHT_TEAL, 0.55), 1.0)
 	sparks(whirl.at, 30, [Color("eafffb"), LIGHT_TEAL, Color("2fffc8")], 62)
@@ -381,6 +386,12 @@ func on_finish() -> void:
 func on_good_finish() -> void:
 	celebrate(hero_at)
 
+func result_words() -> String:
+	return score_words(Issue.count_of(crystals, "crystal"), "hit")
+
+func result_place() -> Vector2:
+	return below_hero(hero_at)
+
 func paint_sky() -> void:
 	var places := PackedVector4Array()
 	var turns := PackedFloat32Array()
@@ -445,7 +456,7 @@ func paint() -> void:
 	for shown in fires:
 		fire(shown.at, shown.speed.angle(), shown.seed)
 	if phase == Phase.READY:
-		_paint_hint_circle()
+		_paint_demo()
 	_paint_line()
 	_paint_hero()
 	paint_effects()
@@ -453,17 +464,37 @@ func paint() -> void:
 		_paint_hint()
 
 func _paint_hint() -> void:
-	var lines := ["Fly in circles to catch crystals"]
+	var lines := ["Fly in a circle around crystals"]
 	if size.x < 420:
-		lines = ["Fly in circles", "to catch crystals"]
+		lines = ["Fly in a circle", "around crystals"]
 	for i in lines.size():
 		words(lines[i], Vector2(size.x / 2.0 + (24 if lines.size() > 1 else 0), size.y - 28 - (lines.size() - 1 - i) * 24), Color("d9f2ff"), true)
 
-func _paint_hint_circle() -> void:
-	for i in 110:
-		if i % 4 < 2:
-			var at := hint_at + Vector2.from_angle(2.35 + 6.1 * i / 110.0) * (hint_radius - 4.0 * i / 110.0)
-			_canvas.draw_rect(Rect2(at.round(), Vector2(2, 2)), Color(LIGHT_TEAL, 0.65 - 0.35 * i / 110.0))
+func _demo_place(part: float) -> Vector2:
+	return hint_at + Vector2.from_angle(2.35 + 6.2 * part) * hint_radius
+
+func _paint_demo() -> void:
+	var time := fmod(clock, DEMO_TIME)
+	var part := minf(1.0, time / DEMO_DRAWING)
+	var points := PackedVector2Array()
+	for i in int(part * 90.0) + 2:
+		points.append(_demo_place(minf(part, i / 90.0)))
+	if part >= 1.0:
+		_paint_shape({"points": points, "age": (time - DEMO_DRAWING) * 0.55, "good": true})
+	else:
+		_paint_rope(points, 0.9)
+	var alpha := clampf((DEMO_TIME - time) * 3.0, 0.0, 1.0)
+	for i in range(3, -1, -1):
+		var ghost := _demo_place(maxf(0.0, part - i * 0.025))
+		hero_shadow("halt", 0, ghost, 0.0, false, Color(LIGHT_TEAL, (0.75 if i == 0 else 0.12) * alpha))
+	_canvas.draw_texture_rect_region(MOUSE, Rect2((_demo_place(part) + Vector2(38, 8)).round(), Vector2(14, 20)), Rect2(0, 0, 14, 20), Color(1, 1, 1, alpha))
+
+func _draw_demo_sign(signs: Signs) -> void:
+	if phase != Phase.READY:
+		return
+	var left := roundf(size.x / 2.0) - 26.0
+	signs.ink.panel(Vector2(left, 44), Vector2(52, 18), TEAL)
+	signs.ink.words_centered("Demo", Vector2(left + 26, 57), LIGHT_TEAL)
 
 func _paint_shape(shape: Dictionary) -> void:
 	var fade: float = 1.0 - shape.age / 0.55
@@ -498,7 +529,6 @@ func _paint_hero() -> void:
 	if celebrating():
 		glow(hero_at, 90, TEAL, 0.45)
 		hero("up", 4, hero_at)
-		finished_message(hero_at)
 		return
 	var left := cos(heading) < -0.05
 	var tilt := sin(heading) * 0.35 * (-1.0 if left else 1.0)

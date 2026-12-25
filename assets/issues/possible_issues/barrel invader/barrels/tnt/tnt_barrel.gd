@@ -34,7 +34,7 @@ func _on_shoot_tnt() -> void:
 	if not triggered:
 		trigger_tnt()
 	else:
-		barrel_body.on_segment_progress()
+		barrel_body.break_for(2)
 		on_explosion_triggered.emit()
 
 func _on_explode() -> void:

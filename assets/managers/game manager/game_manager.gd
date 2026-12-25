@@ -26,6 +26,12 @@ signal on_solving_puzzle_changed(is_solving_puzzle: bool)
 signal on_open_issue(issue: Issue)
 signal on_close_issue(issue: Issue)
 
+const GOOD_XP: int = 300
+const ROUGH_XP: int = 50
+const TOP_STREAK: int = 5
+const MINI_GAME_DRAIN: float = 0.5
+const DRAIN_PER_FIX: float = 0.12
+
 
 @export_range(0, 100) var meteor_herd_chance: float = 80.0
 var meteor_herd_buffered_for_puzzle: bool = false
@@ -41,6 +47,9 @@ var is_meteor_herd_active: bool = false
 var last_mouse_position: Vector2 = Vector2.ZERO
 var timepassed: int = 0
 var is_solving_puzzle: bool = false
+var opened_issue: Issue = null
+var streak: int = 0
+var fixes: int = 0
 var last_is_solving_puzzle: bool = is_solving_puzzle
 var music_bus_index: int = AudioServer.get_bus_index("Music")
 @onready var death_timer: Timer = Timer.new()
@@ -63,15 +72,30 @@ func _ready() -> void:
 	on_open_issue.connect(_on_open_issue)
 	on_close_issue.connect(_on_close_issue)
 
+func is_power_waiting() -> bool:
+	return opened_issue != null and (opened_issue.is_waiting or opened_issue.is_finished)
+
+func xp_for(did_well: bool) -> int:
+	return GOOD_XP * mini(streak + 1, TOP_STREAK) if did_well else ROUGH_XP
+
+func reward_fix(did_well: bool) -> int:
+	var xp := xp_for(did_well)
+	streak = streak + 1 if did_well else 0
+	fixes += 1
+	increaseScore(xp)
+	return xp
+
 func _on_open_issue(issue: Issue) -> void:
+	opened_issue = issue
 	if issue.hide_vignette:
 		post_processing.toggle_vignette(false)
 
 func _on_close_issue(_issue: Issue) -> void:
+	opened_issue = null
 	post_processing.toggle_vignette(true)
 
 func _on_score_timer_timeout() -> void:
-	if not Later.are_mini_games_ready(): return
+	if not Later.are_mini_games_ready() or is_power_waiting(): return
 	increaseScore()
 
 func increaseScore(amount: int = score_increment_amount):
@@ -105,8 +129,9 @@ func _switch_to_astronaut() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
 func _on_ship_damage_timer_timeout() -> void:
-	if not Later.are_mini_games_ready(): return
-	ship_health.decrease_health(randi_range(2, 4))
+	if not Later.are_mini_games_ready() or is_power_waiting(): return
+	var loss := randf_range(2, 4) * (1.0 + fixes * DRAIN_PER_FIX)
+	ship_health.decrease_health(loss * MINI_GAME_DRAIN if is_solving_puzzle else loss)
 
 func _on_readings_change(_old_value: float, new_value: float) -> void:
 	if is_dead_already and new_value > 0:

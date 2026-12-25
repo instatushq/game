@@ -1,5 +1,13 @@
 extends ColorRect
 
+const ROUNDS: int = 3
+const QUICK_POWER: int = 5
+const SLOW_POWER: int = 2
+const WRONG_COST: int = 2
+const WRONG_TIME: float = 0.9
+const MOST_WRONG: int = 3
+const QUICK_TIMES: Array[float] = [8.0, 7.0, 6.0, 5.5]
+
 @export_range(10, 60) var game_max_length: float = 30
 @export var button_hold_particles: PackedScene = null
 var top_container_offset: Vector2 = Vector2(21.0, 14.0)
@@ -36,6 +44,11 @@ const colors_values = {
 var assigned_left_colors: Dictionary = {}
 var assigned_right_colors: Dictionary = {}
 var connected_colors: Array[COLOR_MATCH_COLOR] = []
+var rounds_done: int = 0
+var round_time: float = 0.0
+var wrong_picks: int = 0
+var wrong_buttons: Array[Button] = []
+var wrong_for: float = 0.0
 
 
 func _find_element_in_dictionaries(button: Button) -> Dictionary:	
@@ -45,12 +58,14 @@ func _find_element_in_dictionaries(button: Button) -> Dictionary:
 		return {
 			"found": true,
 			"is_left": true,
+			"button": button,
 			"color": assigned_left_colors[button_id]
 		}
 	elif assigned_right_colors.has(button_id):
 		return {
 			"found": true,
 			"is_left": false,
+			"button": button,
 			"color": assigned_right_colors[button_id]
 		}
 	
@@ -87,15 +102,26 @@ func _on_click_colored_button(button: Button) -> void:
 				current_holding_particles_instance.queue_free()
 				current_holding_particles_instance = null
 
-			parent.on_issue_segment_success()
 			connected_colors.append(clicked_button.color)
 			current_selected_node = null
 			_update_buttons_view()
 			button_match_sound.play()
-			if _is_issue_resolved():
-				_resolve_issue()
+			if _is_round_done():
+				_finish_round()
 		else:
-			button_mismatch_sound.play()
+			_show_wrong_pick(button)
+		return
+
+	if clicked_button.color != current_selected_node.color:
+		_drop_selection()
+		_on_click_colored_button(button)
+
+func _drop_selection() -> void:
+	current_selected_node.button.get_node("AnimatedSprite2D").play("up")
+	current_selected_node = null
+	if current_holding_particles_instance != null:
+		current_holding_particles_instance.queue_free()
+		current_holding_particles_instance = null
 	
 func _assign_colors_randomly() -> void:
 	var used_colors: Array[COLOR_MATCH_COLOR] = []
@@ -137,27 +163,91 @@ func _assign_controls() -> void:
 func _ready() -> void:
 	_assign_colors_randomly()
 	_assign_controls()
-	_adapt_difficulty()
+	parent.draw_signs = _draw_signs
 	parent.issue_opened.connect(func(): issue_countdown.start_game_countdown(game_max_length))
-	
-func _adapt_difficulty() -> void:
-	if difficulty_manager.current_difficulty == DifficultyOrganizer.DIFFICULTY.EASY:
-		parent.hp_revive_per_issue_segment = 3
-	elif difficulty_manager.current_difficulty == DifficultyOrganizer.DIFFICULTY.MEDIUM:
-		parent.hp_revive_per_issue_segment = 3
-	elif difficulty_manager.current_difficulty == DifficultyOrganizer.DIFFICULTY.HARD:
-		parent.hp_revive_per_issue_segment = 2
-	elif difficulty_manager.current_difficulty == DifficultyOrganizer.DIFFICULTY.INSANE:
-		parent.hp_revive_per_issue_segment = 1
 
-func _is_issue_resolved() -> bool:
-	return connected_colors.size() == COLOR_MATCH_COLOR.keys().size()
+func _process(delta: float) -> void:
+	if not parent.is_open or parent.is_finished:
+		return
+	round_time += delta
+	wrong_for = maxf(0.0, wrong_for - delta)
 
-func _resolve_issue() -> void:
-	parent.issue_resolved.emit()
+func _quick_time() -> float:
+	return QUICK_TIMES[difficulty_manager.current_difficulty]
 
-func _fail_issue() -> void:
-	parent.issue_failed.emit()
+func _is_round_done() -> bool:
+	return connected_colors.size() == COLOR_MATCH_COLOR.size()
+
+func _finish_round() -> void:
+	rounds_done += 1
+	wrong_for = 0.0
+	parent.give_power(QUICK_POWER if round_time <= _quick_time() else SLOW_POWER)
+	if rounds_done == ROUNDS:
+		_finish_game()
+		return
+	round_time = -0.4
+	await get_tree().create_timer(0.4).timeout
+	if parent.is_finished:
+		return
+	connected_colors.clear()
+	_assign_colors_randomly()
+	for button in left_group + right_group:
+		button.disabled = false
+
+func _finish_game() -> void:
+	issue_countdown.timer.stop()
+	var mistakes := "no mistakes" if wrong_picks == 0 else Issue.count_of(wrong_picks, "mistake")
+	if wrong_picks > MOST_WRONG:
+		parent.finish_and_close(false, mistakes)
+		return
+	var is_complete := rounds_done == ROUNDS
+	parent.finish_and_close(is_complete, "%s, %s" % [Issue.count_of(rounds_done, "round"), mistakes])
+
+func _on_time_up() -> void:
+	if parent.is_finished:
+		return
+	if rounds_done == 0:
+		parent.issue_failed.emit()
+		return
+	_finish_game()
+
+func _show_wrong_pick(button: Button) -> void:
+	button_mismatch_sound.play()
+	wrong_picks += 1
+	wrong_buttons = [current_selected_node.button, button]
+	wrong_for = WRONG_TIME
+	_drop_selection()
+	parent.take_power(WRONG_COST)
+
+func _draw_signs(signs: Signs) -> void:
+	var middle := roundf(signs.size.x / signs.unit / 2.0)
+	for i in ROUNDS:
+		var color := Color("28406e")
+		if i < rounds_done:
+			color = PixelInk.TEAL
+		elif i == rounds_done:
+			color = PixelInk.LIGHT_TEAL
+			signs.glow(Vector2(middle - 1, 30), 24, PixelInk.TEAL, 0.5 if rounds_done == 1 else 0.0)
+		signs.ink.block(Vector2(middle - 23 + i * 16, 28), Vector2(13, 4), color)
+	if wrong_for > 0.0:
+		_draw_wrong_pick(signs)
+		return
+	var left := clampf(1.0 - round_time / _quick_time(), 0.0, 1.0)
+	if left > 0.0:
+		signs.ink.words_centered("Quick +%d%%" % QUICK_POWER, Vector2(middle, 48), PixelInk.GOLD, 1.5, true)
+		signs.ink.block(Vector2(middle - 36, 53), Vector2(72, 4), Color("3b3320"))
+		signs.ink.block(Vector2(middle - 36, 53), Vector2(roundf(72.0 * left), 4), PixelInk.GOLD)
+
+func _draw_wrong_pick(signs: Signs) -> void:
+	var strength := minf(1.0, wrong_for * 4.0)
+	var top := Vector2.INF
+	for button in wrong_buttons:
+		var at := parent.screen_place(button, button.size / 2.0).round()
+		if at.y < top.y:
+			top = at
+		signs.glow(at, 46, Color("ff3c54"), 0.7 * strength)
+		signs.ink.corners(at, Vector2(13, 9), Color(PixelInk.PALE_RED, strength))
+	signs.ink.words_centered("Not the same", top - Vector2(0, 20), Color(PixelInk.PALE_RED, strength), 1.5, true)
 
 func _update_buttons_view() -> void:
 	for button in left_group:

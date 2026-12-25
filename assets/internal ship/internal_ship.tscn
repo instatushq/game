@@ -20,7 +20,6 @@
 [ext_resource type="PackedScene" uid="uid://byafhmsqn2tyg" path="res://assets/internal ship/cosmetic asteroids/cosmetic_asteroid 5.tscn" id="16_5y73v"]
 [ext_resource type="Script" uid="uid://ctiojekr837vj" path="res://assets/ship/ship_health.gd" id="19_c6j7a"]
 [ext_resource type="Script" path="res://assets/issues/issue area.gd" id="21_b4gsa"]
-[ext_resource type="PackedScene" uid="uid://chit4g4gn4kv2" path="res://assets/issues/issue_icon.tscn" id="22_qy0je"]
 [ext_resource type="AudioStream" uid="uid://dknuambxafns1" path="res://assets/audio/FX/health up.ogg" id="23_6trai"]
 [ext_resource type="AudioStream" uid="uid://l0euwlddcrnr" path="res://assets/audio/FX/error.ogg" id="23_63gkj"]
 [ext_resource type="AudioStream" uid="uid://c6ng8pggfcooj" path="res://assets/audio/FX/error no phaser.ogg" id="24_k7oje"]
@@ -878,6 +877,13 @@ b = Vector2(76, 121)
 a = Vector2(144, -9)
 b = Vector2(-218, -13)
 
+[sub_resource type="AtlasTexture" id="AtlasTexture_center"]
+atlas = ExtResource("1_o88cq")
+region = Rect2(175, 256, 16, 13)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_center"]
+size = Vector2(44, 34)
+
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_o88cq"]
 size = Vector2(53.25, 53)
 
@@ -934,6 +940,22 @@ energy = 9.0
 range_item_cull_mask = 513
 texture = ExtResource("9_c6j7a")
 texture_scale = 0.27
+
+[node name="CenterPC" type="Sprite2D" parent="AnimatedSprite2D"]
+visible = false
+light_mask = 512
+modulate = Color(1.7, 1.15, 1.25, 1)
+position = Vector2(-10, 11)
+texture = SubResource("AtlasTexture_center")
+centered = false
+
+[node name="Light" type="PointLight2D" parent="AnimatedSprite2D/CenterPC"]
+position = Vector2(8, 7)
+color = Color(0.44895, 5.47487e-07, 1.44392e-07, 1)
+energy = 14.0
+range_item_cull_mask = 513
+texture = ExtResource("9_c6j7a")
+texture_scale = 0.28
 
 [node name="Lights" type="Node2D" parent="AnimatedSprite2D"]
 
@@ -1072,7 +1094,6 @@ script = ExtResource("19_c6j7a")
 
 [node name="Issues" type="Node2D" parent="."]
 script = ExtResource("1_r65rw")
-notification_icon_scene = ExtResource("22_qy0je")
 chance_of_issues = 70
 
 [node name="IssuesRandomizer" type="Node2D" parent="Issues"]
@@ -1083,7 +1104,7 @@ position = Vector2(74, 54)
 collision_layer = 64
 collision_mask = 2
 script = ExtResource("21_b4gsa")
-notification_icon_local_position = Vector2(3, -30)
+tag_position = Vector2(-1.6, -24.8)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Issues/Right"]
 shape = SubResource("RectangleShape2D_o88cq")
@@ -1102,7 +1123,7 @@ position = Vector2(-78, -15)
 collision_layer = 64
 collision_mask = 2
 script = ExtResource("21_b4gsa")
-notification_icon_local_position = Vector2(4, -25)
+tag_position = Vector2(3.3, -14.9)
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Issues/Left"]
 shape = SubResource("RectangleShape2D_46acj")
@@ -1117,8 +1138,26 @@ max_distance = 300.0
 panning_strength = 10.0
 bus = &"Sound FX"
 
+[node name="Center" type="Area2D" parent="Issues"]
+position = Vector2(-2, 14)
+collision_layer = 64
+collision_mask = 2
+script = ExtResource("21_b4gsa")
+tag_position = Vector2(0, -7.4)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Issues/Center"]
+shape = SubResource("RectangleShape2D_center")
+
+[node name="ErrorNoise" type="AudioStreamPlayer2D" parent="Issues/Center"]
+stream = ExtResource("24_k7oje")
+volume_db = -4.0
+pitch_scale = 2.0
+max_distance = 300.0
+panning_strength = 10.0
+bus = &"Sound FX"
+
 [node name="Timer" type="Timer" parent="Issues"]
-wait_time = 5.0
+wait_time = 2.5
 autostart = true
 
 [node name="IssueSolved" type="AudioStreamPlayer" parent="Issues"]

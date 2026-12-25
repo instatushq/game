@@ -82,6 +82,9 @@ var level: int = 0
 var power_won: int = 0
 var power_lost: int = 0
 var did_well: bool = false
+var mistakes: int = 0
+var bonus_for: float = 0.0
+var bonus_top: float = 40.0
 var good_round: float = 2.0
 var holding: bool = false
 var pointer: Vector2 = Vector2.ZERO
@@ -128,6 +131,7 @@ func _open() -> void:
 	_fit_screen()
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	phase = Phase.READY
+	issue.is_waiting = true
 	countdown.countdown.visible = true
 	countdown.countdown.text = "%02d:%02d" % [int(duration / 60), int(duration) % 60]
 	setup()
@@ -135,6 +139,7 @@ func _open() -> void:
 
 func _close() -> void:
 	phase = Phase.CLOSED
+	issue.is_waiting = false
 	countdown.timer.stop()
 	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	set_process(false)
@@ -150,6 +155,7 @@ func _finish() -> void:
 	holding = false
 	on_finish()
 	did_well = power_won > 0 and power_won >= power_lost * good_round
+	issue.finish(did_well, result_words())
 	if did_well:
 		sound("finish")
 		on_good_finish()
@@ -183,7 +189,8 @@ func advance(delta: float) -> void:
 	_move_effects(delta)
 	if phase == Phase.FINISHED:
 		finished_for += delta
-		if finished_for > (1.2 if did_well else 0.6):
+		issue.result_place = result_place()
+		if finished_for > Issue.RESULT_TIME:
 			phase = Phase.CLOSED
 			issue.issue_resolved.emit()
 		return
@@ -195,12 +202,14 @@ func advance(delta: float) -> void:
 	played += delta
 	safe_for = maxf(0.0, safe_for - delta)
 	hurt_for = maxf(0.0, hurt_for - delta)
+	bonus_for = maxf(0.0, bonus_for - delta)
 	play(delta)
 
 func begin() -> void:
 	if phase != Phase.READY:
 		return
 	phase = Phase.PLAYING
+	issue.is_waiting = false
 	countdown.start_game_countdown(duration)
 
 func press() -> void:
@@ -216,18 +225,35 @@ func release() -> void:
 
 func reward(power: int, at: Vector2) -> void:
 	power_won += power
-	issue.hp_revive_per_issue_segment = power
-	issue.on_issue_segment_success()
+	issue.give_power(power)
 	for i in mini(power, 5):
 		_signs.append({"texture": PLUS, "at": at + Vector2(randf_range(-26, 26), randf_range(-34, -8)), "age": 0.0})
+
+func bonus(power: int, title: String, at: Vector2) -> void:
+	bonus_for = 1.1
+	reward(power, at)
+	sound("upgrade", 1.4, -6.0)
+	var place := to_screen(at) + Vector2(108, -34)
+	if place.x > size.x - 90:
+		place.x = to_screen(at).x - 108
+	place = place.clamp(Vector2(90, bonus_top), size - Vector2(90, 40))
+	issue.issue_noted.emit(title, place, PixelInk.GOLD, 2.0, false)
+	issue.issue_noted.emit("+%d%% bonus" % power, place + Vector2(0, 17), Color("ffe9a8"), 1.5, false)
+
+func paint_bonus(at: Vector2) -> void:
+	if bonus_for <= 0.0:
+		return
+	var strength := minf(1.0, bonus_for * 3.0)
+	glow(at, 90, Color("ffb52e"), 0.35 * strength)
+	dashed_circle(at, 58, Color(PixelInk.GOLD, 0.9 * strength))
 
 func mistake(at: Vector2, protection: float = 1.6) -> void:
 	safe_for = protection
 	hurt_for = 0.35
 	shake = 1.0
 	power_lost += mistake_cost
-	issue.hp_loss_per_issue_segment_failed = mistake_cost
-	issue.on_issue_segment_failed()
+	mistakes += 1
+	issue.take_power(mistake_cost)
 	_signs.append({"texture": MINUS, "at": at + Vector2(-42, -40), "age": 0.0})
 	sound("hurt")
 
@@ -255,6 +281,8 @@ func on_release() -> void: pass
 func on_finish() -> void: pass
 func on_good_finish() -> void: pass
 func paint() -> void: pass
+func result_words() -> String: return ""
+func result_place() -> Vector2: return Vector2.INF
 
 func sparks(at: Vector2, count: int, colors: Array, reach: float) -> void:
 	for i in count:
@@ -375,10 +403,10 @@ func corners(at: Vector2, half: Vector2, color: Color = LIGHT_TEAL) -> void:
 			_canvas.draw_rect(Rect2(corner.x - (5 if x_side > 0 else 0), corner.y, 7, 2), color)
 			_canvas.draw_rect(Rect2(corner.x, corner.y - (5 if y_side > 0 else 0), 2, 7), color)
 
-func dashed_circle(at: Vector2, radius: float) -> void:
+func dashed_circle(at: Vector2, radius: float, color: Color = Color(LIGHT_TEAL, 0.75)) -> void:
 	for i in 24:
 		var start := i * TAU / 24.0 + clock
-		_canvas.draw_arc(to_screen(at), radius, start, start + TAU / 44.0, 5, Color(LIGHT_TEAL, 0.75), 1.0)
+		_canvas.draw_arc(to_screen(at), radius, start, start + TAU / 44.0, 5, color, 1.0)
 
 func cable(from: Vector2, to: Vector2, strength: float = 1.0) -> void:
 	var start := to_screen(from).round()
@@ -406,12 +434,16 @@ func words(text: String, at: Vector2, color: Color, centered: bool = false, zoom
 	_canvas.draw_string(_font, Vector2.ZERO, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, color)
 	_canvas.draw_set_transform(Vector2.ZERO)
 
-func finished_message(at: Vector2) -> void:
+func below_hero(at: Vector2) -> Vector2:
 	var place := to_screen(at) + Vector2(0, 84)
-	if place.y > size.y - 12:
-		place.y -= 136
-	place.x = clampf(place.x, 40, size.x - 40)
-	words("Fixed!", place, LIGHT_TEAL, true)
+	if place.y > size.y - 44:
+		place.y -= 166
+	return place
+
+func score_words(amount: String, mistake_name: String, many: String = mistake_name + "s") -> String:
+	if not did_well and mistakes > 0:
+		return Issue.count_of(mistakes, mistake_name, many)
+	return "%s, %s" % [amount, Issue.count_of(mistakes, mistake_name, many) if mistakes > 0 else "no " + many]
 
 func celebrating() -> bool:
 	return phase == Phase.FINISHED and did_well
