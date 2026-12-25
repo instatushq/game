@@ -55,6 +55,7 @@ const SOUNDS := {
 	"move": preload("res://assets/issues/possible_issues/tempest/assets/sfx/sfx_move.wav"),
 	"launch": preload("res://assets/issues/possible_issues/tempest/assets/sfx/sfx_shoot.wav"),
 	"finish": preload("res://assets/issues/possible_issues/tempest/assets/sfx/sfx_win.wav"),
+	"upgrade": preload("res://assets/issues/possible_issues/tempest/assets/sfx/sfx_new_arena.wav"),
 	"blast": preload("res://assets/issues/possible_issues/barrel invader/barrels/tnt/tntexplode.mp3"),
 	"empty": preload("res://assets/issues/possible_issues/color match/mismatch.ogg"),
 }
@@ -173,7 +174,7 @@ func _process(delta: float) -> void:
 	_fit_screen()
 	_read_mouse()
 	advance(minf(delta, 0.05))
-	_picture.position = Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 14.0
+	_picture.position = nudge()
 	_canvas.queue_redraw()
 
 func advance(delta: float) -> void:
@@ -243,6 +244,9 @@ func sound(sound_name: String, pitch: float = 1.0, volume: float = 0.0) -> void:
 func by_level(values: Array) -> Variant:
 	return values[level]
 
+func nudge() -> Vector2:
+	return Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 14.0
+
 func setup() -> void: pass
 func idle(_delta: float) -> void: pass
 func play(_delta: float) -> void: pass
@@ -267,8 +271,8 @@ func explosion(at: Vector2, texture: Texture2D = EXPLOSION, zoom: float = 1.0) -
 	var first := 2 if texture == NUKE_EXPLOSION else 0
 	_bursts.append({"texture": texture, "at": at, "frames": 10, "cell": Vector2(texture.get_width() / 10.0, texture.get_height()), "zoom": zoom, "age": first * 0.045, "life": 0.45, "turn": 0.0})
 
-func rock_pieces(at: Vector2) -> void:
-	_bursts.append({"texture": ROCK_PIECES, "at": at, "frames": 3, "cell": Vector2(64, 64), "zoom": 1.4, "age": 0.0, "life": 0.4, "turn": randf() * TAU, "tint": Color(2, 2, 2)})
+func rock_pieces(at: Vector2, zoom: float = 1.4) -> void:
+	_bursts.append({"texture": ROCK_PIECES, "at": at, "frames": 3, "cell": Vector2(64, 64), "zoom": zoom, "age": 0.0, "life": 0.4, "turn": randf() * TAU, "tint": Color(2, 2, 2)})
 	sparks(at, 10, [Color("d6d0ea"), Color("8f86a8"), LIGHT_TEAL], 46)
 
 func ring(at: Vector2, radius: float, color: Color, width: float = 2.0) -> void:
@@ -392,11 +396,11 @@ func hint(at: Vector2, rows: Array) -> void:
 		_canvas.draw_texture_rect_region(MOUSE, Rect2(top, Vector2(14, 20)), Rect2(14 if rows[i][0] else 0, 0, 14, 20))
 		words(rows[i][1], top + Vector2(22, 16), Color("d9f2ff"))
 
-func words(text: String, at: Vector2, color: Color, centered: bool = false) -> void:
+func words(text: String, at: Vector2, color: Color, centered: bool = false, zoom: int = 2) -> void:
 	var left := at
 	if centered:
-		left.x -= _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-	_canvas.draw_set_transform(left.round(), 0.0, Vector2(2, 2))
+		left.x -= _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x * zoom / 2.0
+	_canvas.draw_set_transform(left.round(), 0.0, Vector2(zoom, zoom))
 	for offset in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
 		_canvas.draw_string(_font, offset, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("050817"))
 	_canvas.draw_string(_font, Vector2.ZERO, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, color)
