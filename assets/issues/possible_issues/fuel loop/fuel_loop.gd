@@ -9,10 +9,10 @@ const POWER_BY_COUNT := [0, 1, 3, 5, 7, 10]
 const LINE_LENGTH: int = 150
 const LINE_STEP: float = 5.0
 const TOUCH: float = 10.0
-const TURN: float = 8.0
+const TURN: float = 10.5
 const EDGE_ZONE: float = 60.0
 const EDGE_PULL: float = 45.0
-const SWEEP_PACE: float = 290.0
+const SWEEP_PACE: float = 350.0
 const EDGE_CATCH: float = 24.0
 const SWEEP_TURN: float = 7.0
 const SKY_SHADER := preload("res://assets/issues/possible_issues/fuel loop/whirlpool_sky.gdshader")
@@ -150,7 +150,7 @@ func _fly(delta: float) -> void:
 	else:
 		var wanted := (_aim() - hero_at).angle()
 		heading += clampf(angle_difference(heading, wanted) * 14.0, -TURN, TURN) * (1.0 - sweep) * delta
-	var pace: float = by_level([182, 194, 206, 218]) + played / duration * 24.0
+	var pace: float = by_level([238, 252, 266, 280]) + played / duration * 32.0
 	pace = lerpf(pace, SWEEP_PACE, sweep)
 	hero_at = (hero_at + Vector2.from_angle(heading) * pace * delta).clamp(Vector2(-10, -10), size + Vector2(10, 4))
 	if line.is_empty() or line[-1].distance_to(hero_at) > LINE_STEP:

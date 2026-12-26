@@ -12,6 +12,12 @@ var _wanted: String = ""
 var _fade: Tween
 var _amount: float = 0.0
 
+## Turns the music down without disturbing a fade that is still running.
+var dip: float = 1.0:
+	set(value):
+		dip = value
+		_mix(_amount)
+
 @onready var ship_music: AudioStreamPlayer = get_parent()
 
 func prepare(track: String) -> void:
@@ -34,6 +40,9 @@ func start(track: String) -> void:
 		stream = _tracks[track]
 		play()
 	_fade_to(1.0)
+
+func find(track: String) -> AudioStreamOggVorbis:
+	return _tracks.get(track)
 
 func finish() -> void:
 	_wanted = ""
@@ -76,5 +85,5 @@ func _fade_to(amount: float) -> void:
 
 func _mix(amount: float) -> void:
 	_amount = amount
-	volume_db = linear_to_db(maxf(sin(amount * PI / 2.0), SILENT))
+	volume_db = linear_to_db(maxf(sin(amount * PI / 2.0) * dip, SILENT))
 	ship_music.volume_db = linear_to_db(maxf(cos(amount * PI / 2.0), SILENT))

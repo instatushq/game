@@ -12,6 +12,9 @@ const ROCK_CHARGE: float = 0.34
 const BLAST: float = 90.0
 const LANE: float = 19.0
 const SLOW_MUSIC_PITCH: float = 0.93
+const MUFFLED_TRACK: String = "meteor-dash-slow"
+const MUFFLED_VOLUME: float = 0.5
+const SONG_DIP: float = 0.62
 
 const LONG_DASH: int = 6
 
@@ -34,8 +37,15 @@ var run: int = 0
 var smashed: int = 0
 var aimed_for: float = 0.0
 var music_slow: float = 0.0
+var _muffled := AudioStreamPlayer.new()
 
 @onready var game_track: GameTrack = Music.get_node("GameTrack")
+
+func _ready() -> void:
+	super()
+	_muffled.bus = &"Music"
+	add_child(_muffled)
+	game_track.prepare(MUFFLED_TRACK)
 
 func _process(delta: float) -> void:
 	super(delta)
@@ -85,15 +95,33 @@ func _bend_music(delta: float) -> void:
 	if not slowing and music_slow == 0.0:
 		return
 	music_slow = move_toward(music_slow, _focus() if slowing else 0.0, delta / (0.45 if slowing else 0.4))
-	_set_music_pitch(lerpf(1.0, SLOW_MUSIC_PITCH, smoothstep(0.0, 1.0, music_slow)))
+	if music_slow == 0.0:
+		_restore_music()
+		return
+	var amount := smoothstep(0.0, 1.0, music_slow)
+	_set_music_pitch(lerpf(1.0, SLOW_MUSIC_PITCH, amount))
+	_muffle(amount)
+
+## A muffled copy of the song plays under it, since the web build can't run audio effects on samples.
+func _muffle(amount: float) -> void:
+	if not _muffled.playing:
+		_muffled.stream = game_track.find(MUFFLED_TRACK)
+		if _muffled.stream == null or not game_track.playing:
+			return
+		_muffled.play(game_track.get_playback_position())
+	_muffled.volume_db = linear_to_db(maxf(amount * MUFFLED_VOLUME, 0.001))
+	game_track.dip = lerpf(1.0, SONG_DIP, amount)
 
 func _restore_music() -> void:
 	music_slow = 0.0
 	_set_music_pitch(1.0)
+	_muffled.stop()
+	game_track.dip = 1.0
 
 func _set_music_pitch(pitch: float) -> void:
 	Music.pitch_scale = pitch
 	game_track.pitch_scale = pitch
+	_muffled.pitch_scale = pitch
 
 func _dash_end() -> Vector2:
 	var way := pointer - hero_at
