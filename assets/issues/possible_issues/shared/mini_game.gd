@@ -55,7 +55,7 @@ const SOUNDS := {
 	"finish": preload("res://assets/issues/possible_issues/tempest/assets/sfx/sfx_win.wav"),
 	"upgrade": preload("res://assets/issues/possible_issues/tempest/assets/sfx/sfx_new_arena.wav"),
 	"blast": preload("res://assets/issues/possible_issues/barrel invader/barrels/tnt/tntexplode.mp3"),
-	"empty": preload("res://assets/issues/possible_issues/color match/mismatch.ogg"),
+	"empty": preload("res://assets/issues/possible_issues/shared/mismatch.ogg"),
 }
 
 enum Phase { WAITING, READY, PLAYING, FINISHED, CLOSED }
