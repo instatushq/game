@@ -106,6 +106,7 @@ func _on_timer_timeout() -> void:
 			_generate_random_issue(random_zone)
 
 func _on_issue_resolved(zone: IssueArea2D, issue_instance: Issue) -> void:
+	game_manager.game_stats.repairs += 1
 	on_issue_resolved.emit(zone, issue_instance)
 	var issue_id = str(zone.get_instance_id())
 	if current_issues.has(issue_id):

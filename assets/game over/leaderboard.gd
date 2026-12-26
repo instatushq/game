@@ -98,7 +98,7 @@ func save_score(score: int, player_name: String, social_media_url: String) -> vo
 		return
 		
 	var headers = ["Content-Type: application/json"]
-	var payload = JSON.stringify({"score": score, "name": player_name, "socialMediaUrl": social_media_url, "runId": Stats.run_id})
+	var payload = JSON.stringify({"score": score, "name": player_name, "socialMediaUrl": social_media_url, "runId": Stats.run_id, "repairs": Stats.repairs})
 
 	submit_score_request.request(
 		base_url+"/leaderboard",

@@ -64,6 +64,9 @@ func _ready() -> void:
 	on_open_issue.connect(_on_open_issue)
 	on_close_issue.connect(_on_close_issue)
 
+func _exit_tree() -> void:
+	game_stats.finish_run()
+
 func _on_open_issue(issue: Issue) -> void:
 	if issue.hide_vignette:
 		post_processing.toggle_vignette(false)
