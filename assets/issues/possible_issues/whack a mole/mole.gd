@@ -9,8 +9,8 @@ signal mole_missed(mole: Mole)
 @onready var whack_sound: AudioStreamPlayer = $WhackSound
 @onready var coming_up_sound: AudioStreamPlayer = $ComingUp
 @onready var going_down_sound: AudioStreamPlayer = $GoingDown
+@onready var pop_sound: AudioStreamPlayer = $PopSound
 @onready var parent: WhackAMole = get_parent()
-@export var reset_colors_on_frame: int = 3
 
 var is_player_on_cooldown: bool = false
 
@@ -23,6 +23,7 @@ var pace: float = 1.0
 var _astronaut_hole := Control.new()
 var _astronaut := Sprite2D.new()
 var _astronaut_move: Tween
+var _pop := MolePop.new()
 
 var is_game_started: bool = false
 
@@ -36,6 +37,10 @@ const GOLD_LOOK := preload("res://assets/issues/possible_issues/whack a mole/gol
 const ASTRONAUT := preload("res://assets/astronaut/sprites/halting.png")
 const ASTRONAUT_PART := Rect2(26, 20, 36, 30)
 const ASTRONAUT_ZOOM: float = 3.75
+const POP := preload("res://assets/issues/possible_issues/whack a mole/pop.wav")
+const GOLD_POP := preload("res://assets/issues/possible_issues/whack a mole/gold pop.wav")
+const POP_PLACE := Vector2(77.5, 47)
+const HIGHEST_NOTE: int = 9
 
 func _ready() -> void:
 	z_index = 0
@@ -44,14 +49,12 @@ func _ready() -> void:
 	pressed.connect(_on_pressed)
 	timer.timeout.connect(_on_timer_timeout)
 	animated_sprite.animation_finished.connect(_on_animation_finished)
-	animated_sprite.frame_changed.connect(func(): 
-		if animated_sprite.animation == "hit" and animated_sprite.frame == reset_colors_on_frame:
-			animated_sprite.self_modulate = Color(1, 1, 1, 1))
 
 	animated_sprite.play("down")
 	animated_sprite.material = ShaderMaterial.new()
 	animated_sprite.material.shader = GOLD_LOOK
 	_add_astronaut()
+	_add_pop()
 
 	_start_random_timer()
 
@@ -69,6 +72,18 @@ func _add_astronaut() -> void:
 	_astronaut.visible = false
 	_astronaut_hole.add_child(_astronaut)
 	add_child(_astronaut_hole)
+
+## The pieces fly over every mole and under the hammer.
+func _add_pop() -> void:
+	_pop.scale = animated_sprite.scale
+	_pop.position = position + animated_sprite.position + POP_PLACE * animated_sprite.scale
+	parent.add_child.call_deferred(_pop)
+
+func _burst() -> void:
+	_pop.start(kind == Kind.GOLD)
+	pop_sound.stream = GOLD_POP if kind == Kind.GOLD else POP
+	pop_sound.pitch_scale = pow(2.0, mini(parent.streak - 1, HIGHEST_NOTE) / 12.0)
+	pop_sound.play()
 
 func _move_astronaut(is_up: bool) -> void:
 	if _astronaut_move:
@@ -110,12 +125,14 @@ func _on_pressed() -> void:
 			current_state = MoleState.DOWN
 			_start_random_timer()
 			await get_tree().create_timer(0.025).timeout
-			if is_game_started:
+			_move_astronaut(false)
+			animated_sprite.play("down")
+			animated_sprite.frame = animated_sprite.sprite_frames.get_frame_count("down") - 1
+			if kind == Kind.ASTRONAUT:
 				hit_sound.play()
 				whack_sound.play()
-			_move_astronaut(false)
-			animated_sprite.play("hit")
-			animated_sprite.self_modulate = Color.from_rgba8(255, 80, 80)
+			else:
+				_burst()
 		_:
 			mole_missed.emit(self)
 

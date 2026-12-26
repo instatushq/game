@@ -23,6 +23,7 @@ var is_playing: bool = false
 @export var progress_bar_color: Color = Color.WHITE
 var mole_hit_count: int = 0
 var misses: int = 0
+var streak: int = 0
 var is_fast: bool = false
 var faster_for: float = 0.0
 
@@ -60,6 +61,7 @@ func _on_mole_hit(mole: Mole) -> void:
 	if mole.kind == Mole.Kind.GOLD:
 		parent.issue_noted.emit("x2", parent.screen_place(mole, mole.size / 2.0) + GOLD_WORDS_PLACE, PixelInk.GOLD, 1.5, false)
 	mole_hit_count += 1
+	streak += 1
 	if revive_hp_every_n_mole_hit != 0 and mole_hit_count % revive_hp_every_n_mole_hit == 0:
 		parent.on_issue_segment_success()
 	_update_xp_counter()
@@ -79,6 +81,7 @@ func _go_faster() -> void:
 func _on_mole_missed(_mole: Mole) -> void:
 	if not is_on_cooldown_for_failing and not parent.is_finished:
 		misses += 1
+		streak = 0
 		is_on_cooldown_for_failing = true
 		cooldown_timer.start(0.6)
 		pc_face.play("miss")

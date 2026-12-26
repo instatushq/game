@@ -486,7 +486,7 @@ start_dark = true
 [node name="Camera2D" type="Camera2D" parent="."]
 position = Vector2(3, 0)
 offset = Vector2(-4, 20)
-zoom = Vector2(11.5, 11.5)
+zoom = Vector2(9.8, 9.8)
 process_callback = 0
 position_smoothing_enabled = true
 script = ExtResource("3_k5jlq")
@@ -501,7 +501,7 @@ autoplay = "default"
 frame_progress = 0.0504215
 
 [node name="Logo" type="Sprite2D" parent="Ship/Body"]
-modulate = Color(0.223529, 0.298039, 0.384314, 1)
+modulate = Color(0.541176, 0.666667, 0.752941, 1)
 position = Vector2(47, -31)
 scale = Vector2(0.08, 0.08)
 texture = ExtResource("7_8kyfx")
