@@ -410,13 +410,6 @@ func dashed_circle(at: Vector2, radius: float, color: Color = Color(LIGHT_TEAL, 
 		var start := i * TAU / 24.0 + clock
 		_canvas.draw_arc(to_screen(at), radius, start, start + TAU / 44.0, 5, color, 1.0)
 
-func cable(from: Vector2, to: Vector2, strength: float = 1.0) -> void:
-	var start := to_screen(from).round()
-	var end := to_screen(to).round()
-	_canvas.draw_line(start, end, Color(0.1, 0.56, 0.58, 0.35 * strength), 5.0)
-	_canvas.draw_line(start, end, Color(TEAL, strength), 3.0)
-	_canvas.draw_line(start, end, Color(0.92, 1, 0.98, strength), 1.0)
-
 func hint(at: Vector2, rows: Array) -> void:
 	var start := to_screen(at).round()
 	if start.x + HINT_WIDTH > size.x:

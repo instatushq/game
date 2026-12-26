@@ -14,6 +14,10 @@ const SHOT_SOUND := preload("res://assets/issues/possible_issues/tempest/assets/
 const WALLS := preload("res://assets/issues/possible_issues/tempest/walls.gdshader")
 const LIGHT := preload("res://assets/issues/possible_issues/tempest/light.gdshader")
 
+const RED_BARREL := preload("res://assets/issues/possible_issues/barrel invader/barrels/tnt/tnt barrels.png")
+
+enum Type { PLAIN, ORANGE, TOUGH, RED }
+
 const LANES: int = 16
 const DEEP: int = 13
 const NEAR: float = -0.72
@@ -21,6 +25,10 @@ const SHIP_DEPTH: float = 0.17
 const SHOT_REACH: float = 5.6
 const SHOT_SPEED: float = 26.0
 const FIRE_EVERY: float = 0.115
+const TURNING_FIRE: float = 0.04
+const TOUGH_SHOTS: Array[int] = [2, 3, 3, 4]
+const RED_WAITS: Array[float] = [3.6, 3.1, 2.7, 2.3]
+const RED_REACH: float = 0.4
 const ROCKS_PER_POWER: int = 4
 const THREE_GUNS: int = 12
 const FIVE_GUNS: int = 24
@@ -59,6 +67,8 @@ var arriving: Array[Dictionary] = []
 var shots: Array[Dictionary] = []
 var lights: Array[Dictionary] = []
 var next_wave: float = 0.4
+var next_red: float = 6.0
+var has_met_red: bool = false
 var next_shot: float = 0.0
 var chain: int = 0
 var toward_power: int = 0
@@ -149,7 +159,7 @@ func on_finish() -> void:
 	shots.clear()
 
 func result_words() -> String:
-	return score_words(Issue.count_of(broken, "rock"), "miss", "misses")
+	return score_words(Issue.count_of(broken, "rock"), "mistake")
 
 func result_place() -> Vector2:
 	return _middle() + Vector2(0, 66)
@@ -182,7 +192,7 @@ func _steer(delta: float) -> void:
 			locked_rock = {}
 	var step := clampf(_between(target_lane, ship_lane) * (1.0 - exp(-20.0 * delta)), -34.0 * delta, 34.0 * delta)
 	ship_lane = _wrap(ship_lane + step)
-	next_shot -= absf(step) * 0.055
+	next_shot -= absf(step) * TURNING_FIRE
 	tilt = lerpf(tilt, clampf(step / maxf(delta, 0.001) * 0.022, -0.5, 0.5), 0.2)
 	trail.append({"lane": ship_lane, "age": 0.0})
 
@@ -208,7 +218,7 @@ func _settle() -> void:
 		target_lane = _wrap(pressed_lane + tap_step)
 	var reach := 0.8 if is_tap else 1.6
 	for near in rocks:
-		if near.depth > SHOT_REACH + 2.0 or absf(_between(near.lane, target_lane)) > reach:
+		if near.type == Type.RED or near.depth > SHOT_REACH + 2.0 or absf(_between(near.lane, target_lane)) > reach:
 			continue
 		if locked_rock.is_empty() or near.depth < locked_rock.depth:
 			locked_rock = near
@@ -220,6 +230,10 @@ func _send_rocks(delta: float) -> void:
 	if next_wave <= 0.0 and played < duration - 2.2:
 		var progress := played / duration
 		next_wave = _add_wave(progress) * (1.12 - 0.4 * progress) / (1.0 + level * 0.12)
+	next_red -= delta
+	if next_red <= 0.0 and played < duration - 2.2:
+		next_red = RED_WAITS[level] * randf_range(0.8, 1.2)
+		_add_red()
 	for coming in arriving:
 		if coming.at > played:
 			continue
@@ -227,7 +241,8 @@ func _send_rocks(delta: float) -> void:
 		rocks.append({
 			"lane": coming.lane,
 			"depth": float(DEEP),
-			"orange": coming.orange,
+			"type": coming.type,
+			"shots_left": TOUGH_SHOTS[level] if coming.type == Type.TOUGH else 1,
 			"kind": randi() % 4,
 			"turn": randf() * TAU,
 			"spin": randf_range(-2.4, 2.4),
@@ -235,12 +250,15 @@ func _send_rocks(delta: float) -> void:
 			"side": [-1.0, 1.0].pick_random(),
 			"gone": false,
 		})
+		if coming.type == Type.RED and not has_met_red:
+			has_met_red = true
+			_say("Don't shoot red", Color("ff9a8c"), 2.4)
 	arriving = arriving.filter(func(coming): return not coming.gone)
 
 func _add_wave(progress: float) -> float:
 	var lane := randi() % LANES + 0.5
 	var side: int = [-1, 1].pick_random()
-	match randi_range(0, 1 if progress < 0.12 else 4):
+	match randi_range(0, 1 if progress < 0.12 else 5):
 		0:
 			for i in 11:
 				_add_rock(lane + i * side, i * (0.17 - 0.04 * progress))
@@ -256,15 +274,30 @@ func _add_wave(progress: float) -> float:
 			return 1.4
 		3:
 			for i in 3:
-				_add_rock(lane + i * 2, i * 0.3, true)
+				_add_rock(lane + i * 2, i * 0.3, Type.ORANGE)
 			return 1.5
+		4:
+			for i in 3:
+				_add_rock(lane + i * 3, i * 0.6, Type.TOUGH)
+			return 2.2
 	for group in 2:
 		for i in 4:
 			_add_rock(lane + group * 7 + i, group * 0.7)
 	return 1.7
 
-func _add_rock(lane: float, delay: float, orange: bool = false) -> void:
-	arriving.append({"lane": _wrap(lane), "at": played + delay, "orange": orange, "gone": false})
+func _add_rock(lane: float, delay: float, type: Type = Type.PLAIN) -> void:
+	arriving.append({"lane": _wrap(lane), "at": played + delay, "type": type, "gone": false})
+
+## Red barrels keep to an empty lane, so there is always a way to leave them alone.
+func _add_red() -> void:
+	var lanes := range(LANES).filter(func(lane): return _is_lane_empty(lane + 0.5))
+	if lanes.is_empty():
+		return
+	_add_rock(lanes.pick_random() + 0.5, 0.0, Type.RED)
+
+func _is_lane_empty(lane: float) -> bool:
+	return arriving.all(func(coming): return absf(_between(coming.lane, lane)) > 1.0) \
+		and rocks.all(func(ahead): return ahead.depth < DEEP - 4.0 or absf(_between(ahead.lane, lane)) > 1.0)
 
 func _guns() -> Array:
 	if chain >= FIVE_GUNS:
@@ -279,7 +312,7 @@ func _fire(delta: float) -> void:
 		return
 	next_shot = FIRE_EVERY
 	for gun in _guns():
-		shots.append({"lane": _wrap(ship_lane + gun), "depth": 0.25, "gone": false})
+		shots.append({"lane": _wrap(ship_lane + gun), "depth": 0.25, "is_middle": gun == 0.0, "gone": false})
 	_shot_player.pitch_scale = randf_range(0.95, 1.1)
 	_shot_player.play()
 
@@ -287,7 +320,7 @@ func _move_rocks(delta: float) -> void:
 	for moving in rocks:
 		moving.depth -= _pace() * moving.pace * delta
 		moving.turn += moving.spin * delta
-		if moving.orange:
+		if moving.type == Type.ORANGE:
 			moving.lane = _wrap(moving.lane + moving.side * 1.6 * delta)
 
 func _move_shots(delta: float) -> void:
@@ -296,15 +329,45 @@ func _move_shots(delta: float) -> void:
 		shot.depth += SHOT_SPEED * delta
 		shot.gone = shot.depth > SHOT_REACH
 		for target in rocks:
-			if target.gone or absf(_between(target.lane, shot.lane)) >= 0.55:
+			if target.gone or not _is_in_line(shot, target):
 				continue
 			if target.depth <= minf(shot.depth, SHOT_REACH) and target.depth >= from - 0.7:
 				shot.gone = true
-				_break(target)
+				_shoot(target)
 				break
 	for target in rocks:
 		if not target.gone and target.depth <= 0.0:
 			_let_through(target)
+
+## Only the middle gun can set off a red barrel, so extra guns never make steering around one harder.
+func _is_in_line(shot: Dictionary, target: Dictionary) -> bool:
+	var away := absf(_between(target.lane, shot.lane))
+	if target.type == Type.RED:
+		return shot.is_middle and away < RED_REACH
+	return away < 0.55
+
+func _shoot(target: Dictionary) -> void:
+	if target.type == Type.RED:
+		_set_off(target)
+		return
+	target.shots_left -= 1
+	if target.shots_left <= 0:
+		_break(target)
+		return
+	sparks(_place(target.lane, target.depth), 4, ICE, 14.0 + 30.0 * _zoom(target.depth))
+	sound("move", 1.7, -12.0)
+
+func _set_off(target: Dictionary) -> void:
+	target.gone = true
+	var at := _place(target.lane, maxf(0.0, target.depth))
+	explosion(at, EXPLOSION, 0.6 + _zoom(target.depth) * 1.6)
+	sparks(at, 18, FLAME, 60)
+	_add_light(target, RED)
+	sound("blast", 1.2, -8.0)
+	if safe_for > 0.0:
+		return
+	_drop_guns()
+	mistake(at)
 
 func _break(target: Dictionary) -> void:
 	target.gone = true
@@ -312,17 +375,17 @@ func _break(target: Dictionary) -> void:
 	broken += 1
 	var at := _place(target.lane, target.depth)
 	var zoom := _zoom(target.depth)
-	var color: Color = ORANGE if target.orange else _tint(target.depth, "light")
+	var color: Color = ORANGE if target.type == Type.ORANGE else _tint(target.depth, "light")
 	_add_light(target, color)
-	if target.orange:
+	if target.type == Type.ORANGE:
 		explosion(at, EXPLOSION, zoom * 1.5)
 	else:
 		rock_pieces(at, zoom * 1.5)
 	sparks(at, 10, [color, color, Color.WHITE], 20.0 + 60.0 * zoom)
 	sound("smash", minf(2.0, 0.9 + chain * 0.02), -9.0)
-	toward_power += 1
-	if toward_power == ROCKS_PER_POWER:
-		toward_power = 0
+	toward_power += ROCKS_PER_POWER if target.type == Type.TOUGH else 1
+	if toward_power >= ROCKS_PER_POWER:
+		toward_power -= ROCKS_PER_POWER
 		reward(1, at)
 	if chain == THREE_GUNS:
 		_say("Three guns", Color("f7f8f8"))
@@ -332,6 +395,9 @@ func _break(target: Dictionary) -> void:
 		sound("upgrade", 1.7, -6.0)
 
 func _let_through(target: Dictionary) -> void:
+	if target.type == Type.RED:
+		_pass_red(target)
+		return
 	target.gone = true
 	var at := _place(target.lane, 0.0)
 	if safe_for > 0.0:
@@ -345,6 +411,11 @@ func _let_through(target: Dictionary) -> void:
 	_signs[-1].at = at.lerp(_middle(), 0.16)
 	sparks(at, 14, [RED, Color("ff9a8c"), Color("8195de")], 60)
 
+func _pass_red(target: Dictionary) -> void:
+	if absf(_between(target.lane, ship_lane)) < 0.8:
+		_set_off(target)
+	target.gone = true
+
 func _drop_guns() -> void:
 	if chain >= FIVE_GUNS:
 		chain = THREE_GUNS
@@ -357,10 +428,10 @@ func _drop_guns() -> void:
 func _add_light(target: Dictionary, color: Color, missed: bool = false) -> void:
 	lights.append({"lane": target.lane, "depth": target.depth, "color": color, "missed": missed, "age": 0.0, "life": 0.8 if missed else 0.55})
 
-func _say(text: String, color: Color) -> void:
+func _say(text: String, color: Color, time: float = 1.1) -> void:
 	message = text
 	message_color = color
-	message_for = 1.1
+	message_for = time
 
 func _middle() -> Vector2:
 	return Vector2(size.x / 2.0, size.y / 2.0 + 8.0)
@@ -531,20 +602,38 @@ func _rock_zoom(depth: float) -> float:
 
 func _light_rock(shown: Dictionary) -> void:
 	var at := _place(shown.lane, maxf(0.0, shown.depth))
-	if shown.orange:
-		_halo(at, 46.0 * _rock_zoom(shown.depth), Color("ffb547"), 1.2)
-	else:
-		_halo(at, 46.0 * _rock_zoom(shown.depth), SHADOW, 1.9)
+	var reach := 46.0 * _rock_zoom(shown.depth)
+	match shown.type:
+		Type.ORANGE:
+			_halo(at, reach, ORANGE, 1.2)
+		Type.RED:
+			_halo(at, reach, RED, 1.3)
+		_:
+			_halo(at, reach, SHADOW, 1.9)
 
 func _paint_rock(shown: Dictionary) -> void:
 	var at := _place(shown.lane, maxf(0.0, shown.depth))
 	var zoom := _rock_zoom(shown.depth)
 	var fade := clampf((DEEP - shown.depth) / 1.5, 0.0, 1.0)
-	if shown.orange:
+	if shown.type == Type.RED:
+		sprite(RED_BARREL, Rect2(0, 0, 34, 40), at, shown.turn, Color(1, 1, 1, fade), zoom * 1.15)
+		return
+	if shown.type == Type.ORANGE:
 		var frame := int(clock * 12.0 + shown.kind) % 7
 		sprite(ORANGE_ROCK, Rect2(frame * 64, 0, 64, 64), at, 0.0, Color(1, 1, 1, fade), zoom * 1.12)
 		return
+	if shown.type == Type.TOUGH:
+		sprite(TUNNEL_ROCKS[shown.kind], Rect2(0, 0, 64, 64), at, shown.turn, Color(1, 1, 1, fade), zoom * 1.3)
+		_paint_shell(shown, at, 34.0 * zoom, fade)
+		return
 	sprite(TUNNEL_ROCKS[shown.kind], Rect2(0, 0, 64, 64), at, shown.turn, Color(1, 1, 1, fade), zoom)
+
+## One piece of the shell for every shot it still takes.
+func _paint_shell(shown: Dictionary, at: Vector2, radius: float, fade: float) -> void:
+	var piece := TAU / TOUGH_SHOTS[level]
+	for i in shown.shots_left:
+		var start: float = shown.turn + i * piece
+		_canvas.draw_arc(at.round(), radius, start, start + piece * 0.72, 10, Color(LIGHT_TEAL, fade), 2.0)
 
 func _light_shot(shot: Dictionary) -> void:
 	var from := _place(shot.lane, shot.depth)
