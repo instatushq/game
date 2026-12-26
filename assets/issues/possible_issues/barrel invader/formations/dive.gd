@@ -2,7 +2,7 @@
 class_name DiveFormation extends Formation
 
 const ORDER: Array[int] = [6, 2, 9, 0, 11, 4, 7, 1, 12, 5, 3, 10, 8]
-const BACK_ORDER: Array[int] = [14, 17, 13, 19, 15, 18, 16]
+const BACK_ORDER: Array[int] = [15, 20, 13, 18, 22, 14, 19, 16, 23, 17, 21]
 const BACK_RISE: float = 34.0
 const GAP := Vector2(34, 13)
 const LOWEST: float = -43.0
@@ -19,7 +19,7 @@ var dive_times: Dictionary[Barrel, float] = {}
 
 func build() -> void:
 	title = "Dive"
-	most_time = 16.0
+	most_time = 18.0
 	_add_v(ORDER, LOWEST, Barrel.Kind.GOLD)
 	_add_v(BACK_ORDER, LOWEST - BACK_RISE, Barrel.Kind.HARD)
 
@@ -34,7 +34,8 @@ func _add_v(order: Array[int], lowest: float, tip: Barrel.Kind) -> void:
 		dive_times[barrel] = FIRST_DIVE + order[i] * WAITS[level]
 
 func _side_kind(place: int) -> Barrel.Kind:
-	return Barrel.Kind.TNT if place % 3 == 0 else Barrel.Kind.NORMAL
+	if place % 3 == 0: return Barrel.Kind.TNT
+	return Barrel.Kind.HARD if place % 3 == 2 else Barrel.Kind.NORMAL
 
 func move(delta: float, ship: Vector2) -> void:
 	for barrel in barrels:

@@ -12,7 +12,7 @@ const BOLT_TIME: float = 2.2
 const BOLT_DAMAGE: int = 3
 const BLAST_DAMAGE: int = 10
 const BLAST_REACH: float = 74.0
-const POWERS: Array[int] = [145, 160, 180, 200]
+const POWERS: Array[int] = [145, 152, 160, 170]
 const STAGES: int = 3
 const REST_Y: float = -65.0
 const START_Y: float = -225.0
@@ -20,6 +20,7 @@ const SWING: float = 130.0
 const SWING_SPEED: float = 0.9
 const DROP_WAITS: Array[float] = [1.75, 1.6, 1.45, 1.35]
 const DROPS := [["T", "n", "h"], ["n", "T", "n"]]
+const EXTRA_DROP: String = "h"
 const EMPTY := Color("070918")
 const SHUT := Color("091e4d")
 const LIT := Color("ffb547")
@@ -68,8 +69,10 @@ func _drop() -> void:
 	next_drop = DROP_WAITS[level] - 0.3 * stage()
 	var kinds: Array = DROPS[drops % DROPS.size()].duplicate()
 	drops += 1
-	if stage() > 0 and drops % 3 == 0:
+	if drops % 3 == 0:
 		kinds[1] = "G"
+	if stage() > 0:
+		kinds.append(EXTRA_DROP)
 	dropped.emit(kinds, position + Vector2(0, HALF.y - 2.0))
 
 func is_alive() -> bool:
