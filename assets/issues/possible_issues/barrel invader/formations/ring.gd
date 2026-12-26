@@ -4,7 +4,6 @@ class_name RingFormation extends Formation
 const RADIUS: float = 43.0
 const COUNT: int = 10
 const SIDES: Array[float] = [-1.0, 1.0, 0.0, -1.0]
-const EASY_COUNT: int = 3
 const SPREAD: float = 0.18
 const LEAST_SPREAD: float = 58.0
 const WIDTH_FOR_ALL: float = 500.0
@@ -24,8 +23,7 @@ func build() -> void:
 	title = "The ring"
 	most_time = 16.0
 	next_drop = ARRIVAL + DROP_WAITS[level]
-	var count := EASY_COUNT if level == DifficultyOrganizer.DIFFICULTY.EASY else SIDES.size()
-	for i in count:
+	for i in SIDES.size():
 		if SIDES[i] == 0.0 and width < WIDTH_FOR_ALL:
 			continue
 		var direction := 1 if i % 2 == 0 else -1

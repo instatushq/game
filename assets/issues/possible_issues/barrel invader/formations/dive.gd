@@ -2,7 +2,7 @@
 class_name DiveFormation extends Formation
 
 const ORDER: Array[int] = [6, 2, 9, 0, 11, 4, 7, 1, 12, 5, 3, 10, 8]
-const BACK_ORDER: Array[int] = [15, 20, 13, 18, 22, 14, 19, 16, 23, 17, 21]
+const BACK_ORDER: Array[int] = [9, 14, 7, 12, 16, 8, 13, 10, 17, 11, 15]
 const BACK_RISE: float = 34.0
 const GAP := Vector2(34, 13)
 const LOWEST: float = -43.0

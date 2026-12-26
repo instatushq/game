@@ -1,9 +1,9 @@
 ## Rows that glide from side to side and sink a little at each turn, faster as fewer are left.
 class_name RowsFormation extends Formation
 
-const PATTERN: Array[String] = ["hnnTnnhnnTnnh", "nnhnGnnnGnhnn", "nTnnhnnnhnnTn", "hnnhnnTnnhnnh"]
-const GAP := Vector2(36, 36)
-const ENTRY: float = 175.0
+const PATTERN: Array[String] = ["hnnTnnhnnTnnh", "nnhnGnnnGnhnn", "nTnnhnnnhnnTn", "hnnhnnTnnhnnh", "nhnnnhnhnnnhn"]
+const GAP := Vector2(36, 32)
+const ENTRY: float = 190.0
 const ENTRY_TIME: float = 1.4
 const SINK: float = 13.0
 const TURN_TIME: float = 0.7

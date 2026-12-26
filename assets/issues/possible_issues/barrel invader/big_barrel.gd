@@ -71,8 +71,7 @@ func _drop() -> void:
 	drops += 1
 	if drops % 3 == 0:
 		kinds[1] = "G"
-	if stage() > 0:
-		kinds.append(EXTRA_DROP)
+	kinds.append(EXTRA_DROP)
 	dropped.emit(kinds, position + Vector2(0, HALF.y - 2.0))
 
 func is_alive() -> bool:
