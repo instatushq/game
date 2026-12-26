@@ -46,6 +46,7 @@ var music_bus_index: int = AudioServer.get_bus_index("Music")
 @onready var death_timer: Timer = Timer.new()
 
 func _ready() -> void:
+	game_stats.start_run()
 	difficulty_manager.set_difficulty(DifficultyOrganizer.DIFFICULTY.EASY)
 	add_child(death_timer)
 	death_timer.one_shot = true
