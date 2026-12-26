@@ -1,5 +1,6 @@
 [gd_scene load_steps=57 format=3 uid="uid://c5gj1p3uvpkak"]
 
+[ext_resource type="Script" path="res://assets/issues/possible_issues/whack a mole/hammer_trail.gd" id="hammer_trail"]
 [ext_resource type="Script" uid="uid://5xn2u6ui2yf" path="res://assets/issues/issue.gd" id="1_8boil"]
 [ext_resource type="Script" uid="uid://dsd2g1qv6ddsb" path="res://assets/issues/possible_issues/whack a mole/whack a mole.gd" id="2_00j50"]
 [ext_resource type="Texture2D" uid="uid://dvqpwqfb2qlyu" path="res://assets/issues/possible_issues/whack a mole/MOLE GAME UI.png" id="3_2p6su"]
@@ -354,43 +355,6 @@ animations = [{
 "speed": 15.0
 }]
 
-[sub_resource type="Animation" id="Animation_ovrla"]
-resource_name = "Hit"
-length = 0.2
-tracks/0/type = "value"
-tracks/0/imported = false
-tracks/0/enabled = true
-tracks/0/path = NodePath(".:rotation")
-tracks/0/interp = 1
-tracks/0/loop_wrap = true
-tracks/0/keys = {
-"times": PackedFloat32Array(0, 0.05, 0.12, 0.2),
-"transitions": PackedFloat32Array(1, 1, 1, 1),
-"update": 0,
-"values": [0.0, -0.785398, -0.785398, 0.0]
-}
-
-[sub_resource type="Animation" id="Animation_keg7o"]
-length = 0.001
-tracks/0/type = "value"
-tracks/0/imported = false
-tracks/0/enabled = true
-tracks/0/path = NodePath(".:rotation")
-tracks/0/interp = 1
-tracks/0/loop_wrap = true
-tracks/0/keys = {
-"times": PackedFloat32Array(0),
-"transitions": PackedFloat32Array(1),
-"update": 0,
-"values": [0.0]
-}
-
-[sub_resource type="AnimationLibrary" id="AnimationLibrary_8fml2"]
-_data = {
-&"Hit": SubResource("Animation_ovrla"),
-&"RESET": SubResource("Animation_keg7o")
-}
-
 [node name="Issue" type="Node2D"]
 script = ExtResource("1_8boil")
 title = "Whack a mole"
@@ -555,7 +519,11 @@ stream = ExtResource("10_mv0ip")
 volume_db = 10.0
 bus = &"Sound FX"
 
-[node name="Cursor" type="AnimatedSprite2D" parent="GameNode" node_paths=PackedStringArray("whack_a_mole")]
+[node name="HammerTrail" type="Node2D" parent="GameNode"]
+visible = false
+script = ExtResource("hammer_trail")
+
+[node name="Cursor" type="AnimatedSprite2D" parent="GameNode" node_paths=PackedStringArray("whack_a_mole", "camera", "trail")]
 position = Vector2(643, 269)
 scale = Vector2(9, 9)
 sprite_frames = SubResource("SpriteFrames_sm7c6")
@@ -566,16 +534,13 @@ offset = Vector2(-44, -47)
 script = ExtResource("11_sm7c6")
 offset_from_cursor = Vector2(40, -10)
 whack_a_mole = NodePath("../Game")
+camera = NodePath("../Camera2D2")
+trail = NodePath("../HammerTrail")
 
 [node name="Glow" type="Sprite2D" parent="GameNode/Cursor"]
 texture = ExtResource("12_klspp")
 centered = false
 offset = Vector2(-44, -47)
-
-[node name="Hit" type="AnimationPlayer" parent="GameNode/Cursor"]
-libraries = {
-&"": SubResource("AnimationLibrary_8fml2")
-}
 
 [node name="Camera2D2" type="Camera2D" parent="GameNode"]
 position = Vector2(3, 0)

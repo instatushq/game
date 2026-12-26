@@ -136,6 +136,7 @@ offset_bottom = 388.0
 grow_vertical = 2
 theme = SubResource("Theme_ovrla")
 theme_type_variation = &"FlatButton"
+action_mode = 0
 script = ExtResource("1_qitvb")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]

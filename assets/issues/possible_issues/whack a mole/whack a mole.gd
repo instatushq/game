@@ -50,6 +50,9 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	faster_for = maxf(0.0, faster_for - delta)
 
+func is_hovering_a_mole() -> bool:
+	return moles.any(func(mole): return mole.current_state == Mole.MoleState.OUT and mole.is_hovered())
+
 func _on_mole_hit(mole: Mole) -> void:
 	if is_on_cooldown_for_failing or parent.is_finished: return
 	if mole.kind == Mole.Kind.ASTRONAUT:
@@ -86,10 +89,11 @@ func _on_mole_missed(_mole: Mole) -> void:
 		cooldown_timer.start(0.6)
 		pc_face.play("miss")
 		on_missed_hit.emit()
-		$Miss.play()
 		pc_face_wink_timer.stop()
 		for mole in moles:
 			mole.is_player_on_cooldown = true
+		await get_tree().create_timer(SpriteCursor.HIT_TIME).timeout
+		$Miss.play()
 
 func _finish_game() -> void:
 	for mole in moles:

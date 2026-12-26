@@ -11,10 +11,7 @@ const CHARGE_SPEED: float = 0.45
 const ROCK_CHARGE: float = 0.34
 const BLAST: float = 90.0
 const LANE: float = 19.0
-const SLOW_MUSIC := preload("res://assets/audio/background/music_slow.ogg")
-const SLOW_TRACK: String = "meteor-dash-slow"
 const SLOW_MUSIC_PITCH: float = 0.93
-const QUIET_MUSIC: float = 0.35
 
 const LONG_DASH: int = 6
 
@@ -37,16 +34,8 @@ var run: int = 0
 var smashed: int = 0
 var aimed_for: float = 0.0
 var music_slow: float = 0.0
-var _slow_music := AudioStreamPlayer.new()
-var _song: AudioStreamPlayer = Music
 
 @onready var game_track: GameTrack = Music.get_node("GameTrack")
-
-func _ready() -> void:
-	super()
-	_slow_music.bus = &"Music"
-	add_child(_slow_music)
-	game_track.prepare(SLOW_TRACK)
 
 func _process(delta: float) -> void:
 	super(delta)
@@ -60,7 +49,6 @@ func _exit_tree() -> void:
 	_restore_music()
 
 func setup() -> void:
-	AudioServer.register_stream_as_sample(SLOW_MUSIC)
 	hero_at = Vector2(size.x * 0.46, 196)
 	charge = 3.0
 	for i in 10:
@@ -96,37 +84,16 @@ func _bend_music(delta: float) -> void:
 	var slowing := holding and phase == Phase.PLAYING
 	if not slowing and music_slow == 0.0:
 		return
-	if music_slow == 0.0 or _is_song_replaced():
-		_pick_song()
 	music_slow = move_toward(music_slow, _focus() if slowing else 0.0, delta / (0.45 if slowing else 0.4))
-	if music_slow == 0.0:
-		_restore_music()
-		return
-	if _song.playing and _slow_music.stream != null and not _slow_music.playing:
-		_slow_music.play(_song.get_playback_position())
-	var amount := smoothstep(0.0, 1.0, music_slow)
-	var wobble := sin(clock * TAU * 1.7) * 0.005 * amount
-	_song.pitch_scale = lerpf(1.0, SLOW_MUSIC_PITCH, amount) + wobble
-	if _slow_music.playing:
-		game_track.dip = lerpf(1.0, QUIET_MUSIC, amount)
-	_slow_music.pitch_scale = _song.pitch_scale
-	_slow_music.volume_db = linear_to_db(maxf(amount * game_track.loudness_of(_song), 0.001))
-
-func _pick_song() -> void:
-	_song.pitch_scale = 1.0
-	_slow_music.stop()
-	var has_own_song := game_track.playing
-	_song = game_track if has_own_song else Music
-	_slow_music.stream = game_track.find(SLOW_TRACK) if has_own_song else SLOW_MUSIC
-
-func _is_song_replaced() -> bool:
-	return _song == Music and game_track.playing
+	_set_music_pitch(lerpf(1.0, SLOW_MUSIC_PITCH, smoothstep(0.0, 1.0, music_slow)))
 
 func _restore_music() -> void:
 	music_slow = 0.0
-	_slow_music.stop()
-	_song.pitch_scale = 1.0
-	game_track.dip = 1.0
+	_set_music_pitch(1.0)
+
+func _set_music_pitch(pitch: float) -> void:
+	Music.pitch_scale = pitch
+	game_track.pitch_scale = pitch
 
 func _dash_end() -> Vector2:
 	var way := pointer - hero_at

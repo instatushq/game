@@ -30,6 +30,7 @@ var barrels: Array[Dictionary] = []
 var hooked: bool = false
 var hook_at: Vector2
 var last_hook: Vector2
+var furthest_swing: float = -INF
 var rope: float = 0.0
 var hanging_after_fall: bool = false
 var caught_for: float = 0.0
@@ -47,6 +48,7 @@ func setup() -> void:
 	_add_satellite(hero_at + Vector2(190, -104))
 	barrels = []
 	last_hook = satellites[0]
+	furthest_swing = -INF
 	wall_x = -60.0
 	view_x = 0.0
 	_add_ahead()
@@ -84,6 +86,9 @@ func on_release() -> void:
 	_count_swing()
 
 func _count_swing() -> void:
+	if last_hook.x <= furthest_swing:
+		return
+	furthest_swing = last_hook.x
 	swings += 1
 	clean_swings += 1
 	if clean_swings % CLEAN_SWINGS == 0:

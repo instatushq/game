@@ -3,11 +3,6 @@
 [ext_resource type="Script" path="res://assets/environment/drawn_sky.gd" id="sky"]
 [ext_resource type="Script" uid="uid://5xn2u6ui2yf" path="res://assets/issues/issue.gd" id="1_geevi"]
 [ext_resource type="Script" uid="uid://cqj0wt1hgd1vv" path="res://assets/issues/possible_issues/barrel invader/barrel_invader.gd" id="2_pm5jl"]
-[ext_resource type="Script" uid="uid://b76kaneeig6y7" path="res://assets/issues/possible_issues/barrel invader/barrel_spawner.gd" id="3_2tnj0"]
-[ext_resource type="PackedScene" uid="uid://cif1mlbvvg0sx" path="res://assets/issues/possible_issues/barrel invader/barrels/normal barrel/normal_barrel.tscn" id="3_kne8y"]
-[ext_resource type="PackedScene" uid="uid://87kn8k2jgo8a" path="res://assets/issues/possible_issues/barrel invader/barrels/tnt/tnt.tscn" id="4_3oaur"]
-[ext_resource type="PackedScene" uid="uid://d1ej5smsffdy7" path="res://assets/issues/possible_issues/barrel invader/barrels/slot/slot.tscn" id="5_3tdpy"]
-[ext_resource type="PackedScene" uid="uid://thm4h5ok0mx4" path="res://assets/issues/possible_issues/barrel invader/barrels/nuke/nuke.tscn" id="6_7wsow"]
 [ext_resource type="PackedScene" uid="uid://dw0ggx5ydt1qa" path="res://assets/walls/camera walls.tscn" id="22_4kruc"]
 [ext_resource type="PackedScene" uid="uid://c8polkf2eiy1" path="res://assets/debris/debris spawner/debris spawner.tscn" id="23_lrr4d"]
 [ext_resource type="Script" uid="uid://b7dqgngdm4d7m" path="res://assets/issues/possible_issues/barrel invader/barrel_invader_camera.gd" id="28_2tnj0"]
@@ -16,15 +11,9 @@
 [ext_resource type="FontFile" uid="uid://bxyhcqr4at0jk" path="res://fonts/munro-small.ttf" id="32_3oaur"]
 [ext_resource type="Shader" uid="uid://ih4ylds4eks3" path="res://assets/issues/possible_issues/barrel invader/damage.gdshader" id="36_2olap"]
 
-[sub_resource type="FastNoiseLite" id="FastNoiseLite_3oaur"]
-resource_local_to_scene = true
-noise_type = 2
-frequency = 0.028
-fractal_type = 0
-cellular_return_type = 0
-domain_warp_amplitude = 0.59
-domain_warp_frequency = 94.1
-domain_warp_fractal_type = 2
+[ext_resource type="Script" path="res://assets/issues/possible_issues/barrel invader/barrel_waves.gd" id="barrel_waves"]
+[ext_resource type="Script" path="res://assets/issues/possible_issues/barrel invader/big_barrel.gd" id="big_barrel"]
+[ext_resource type="Script" path="res://assets/issues/possible_issues/barrel invader/barrel_effects.gd" id="barrel_effects"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_dm4ju"]
 shader = ExtResource("36_2olap")
@@ -52,7 +41,7 @@ script = ExtResource("1_geevi")
 title = "Barrel invader"
 how_to = "Shoot the barrels"
 seconds = 60
-power = 30
+power = 20
 track = "barrel-invader"
 spawn_position = Vector2(0, 0)
 hide_vignette = true
@@ -69,17 +58,7 @@ paths = Vector3(250, 340, 440)
 path_marks = Vector2(2.3, 2.55)
 star_speed = 0.0
 
-[node name="BarrelContainer" type="Node2D" parent="Game"]
-
-[node name="BarrelSpawner" type="Node2D" parent="Game" node_paths=PackedStringArray("camera", "barrels_container")]
-script = ExtResource("3_2tnj0")
-camera = NodePath("../Camera2D")
-noise_texture = SubResource("FastNoiseLite_3oaur")
-normal_barrel_scene = ExtResource("3_kne8y")
-tnt_barrel_scene = ExtResource("4_3oaur")
-nuke_barrel_scene = ExtResource("6_7wsow")
-slot_barrel_scene = ExtResource("5_3tdpy")
-barrels_container = NodePath("../BarrelContainer")
+[node name="Shots" type="Node2D" parent="Game"]
 
 [node name="Walls" parent="Game" node_paths=PackedStringArray("game_camera") instance=ExtResource("22_4kruc")]
 game_camera = NodePath("../Camera2D")
@@ -87,13 +66,30 @@ game_camera = NodePath("../Camera2D")
 [node name="Debris Spawner" parent="Game" instance=ExtResource("23_lrr4d")]
 position = Vector2(-180, -138)
 
-[node name="Ship" parent="Game" node_paths=PackedStringArray("game_camera") instance=ExtResource("28_tyx3f")]
+[node name="Ship" parent="Game" node_paths=PackedStringArray("game_camera", "shots") instance=ExtResource("28_tyx3f")]
 position = Vector2(-8, 535)
 game_camera = NodePath("../Camera2D")
+shots = NodePath("../Shots")
 
 [node name="Camera2D" type="Camera2D" parent="Game"]
 zoom = Vector2(1.5, 1.5)
 script = ExtResource("28_2tnj0")
+
+[node name="Waves" type="Node2D" parent="Game/Camera2D" node_paths=PackedStringArray("game", "ship", "shots", "big_barrel", "effects")]
+scale = Vector2(3, 3)
+script = ExtResource("barrel_waves")
+game = NodePath("../..")
+ship = NodePath("../../Ship")
+shots = NodePath("../../Shots")
+big_barrel = NodePath("BigBarrel")
+effects = NodePath("Effects")
+
+[node name="BigBarrel" type="Node2D" parent="Game/Camera2D/Waves"]
+show_behind_parent = true
+script = ExtResource("big_barrel")
+
+[node name="Effects" type="Node2D" parent="Game/Camera2D/Waves"]
+script = ExtResource("barrel_effects")
 
 [node name="TextureRect" type="TextureRect" parent="Game"]
 material = SubResource("ShaderMaterial_dm4ju")

@@ -110,7 +110,7 @@ func _on_pressed() -> void:
 			mole_hit.emit(self)
 			current_state = MoleState.DOWN
 			_start_random_timer()
-			await get_tree().create_timer(0.025).timeout
+			await get_tree().create_timer(SpriteCursor.HIT_TIME).timeout
 			_move_astronaut(false)
 			animated_sprite.play("down")
 			animated_sprite.frame = animated_sprite.sprite_frames.get_frame_count("down") - 1
