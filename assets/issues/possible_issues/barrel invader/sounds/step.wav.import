@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://dwiog1w46u4ik"
+path="res://.godot/imported/step.wav-66c9d4558fd631de615e0c91929a0c1d.sample"
+
+[deps]
+
+source_file="res://assets/issues/possible_issues/barrel invader/sounds/step.wav"
+dest_files=["res://.godot/imported/step.wav-66c9d4558fd631de615e0c91929a0c1d.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

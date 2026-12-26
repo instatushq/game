@@ -19,6 +19,7 @@ const ROPE_MIN: float = 78.0
 const HOOK := Vector2(0, 23)
 const HAND := Vector2(4, -16)
 const CLEAN_SWINGS: int = 5
+const SHORTEST_SWING: float = 0.2
 
 @export var barrel_power: int = 4
 
@@ -32,6 +33,7 @@ var hook_at: Vector2
 var last_hook: Vector2
 var furthest_swing: float = -INF
 var rope: float = 0.0
+var rope_time: float = 0.0
 var hanging_after_fall: bool = false
 var caught_for: float = 0.0
 var swings: int = 0
@@ -73,12 +75,15 @@ func on_press() -> void:
 	hook_at = next
 	last_hook = next
 	rope = hero_at.distance_to(next)
+	rope_time = 0.0
 	sound("move", 1.3, -4.0)
 
 func on_release() -> void:
 	if not hooked or hanging_after_fall:
 		return
 	hooked = false
+	if rope_time < SHORTEST_SWING:
+		return
 	speed.x += 24.0
 	if speed.y < 0:
 		speed.y -= 54.0
@@ -122,6 +127,7 @@ func _swing(step: float) -> void:
 	hero_at += speed * step
 	if not hooked:
 		return
+	rope_time += step
 	rope = maxf(ROPE_MIN, rope - 46.0 * step)
 	var away := (hero_at - hook_at).normalized()
 	if hero_at.distance_to(hook_at) <= rope:
