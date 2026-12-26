@@ -1,36 +1,617 @@
-class_name TempestContainer extends Node2D
+extends MiniGame
 
-@onready var parent: Issue = get_parent()
-@onready var game: TempestGame = $TempestGame
-@onready var difficulty_manager: DifficultyOrganizer = DifficultyManager
+const SHIP := preload("res://assets/issues/possible_issues/tempest/assets/spaceship-Sheet.png")
+const ORANGE_ROCK := preload("res://assets/issues/possible_issues/tempest/assets/asteroid_special_1.png")
+const KEYS := preload("res://assets/HUD/issue controls.png")
+const SHOT_SOUND := preload("res://assets/issues/possible_issues/tempest/assets/sfx/sfx_shoot.wav")
+const WALLS := preload("res://assets/issues/possible_issues/tempest/walls.gdshader")
+const LIGHT := preload("res://assets/issues/possible_issues/tempest/light.gdshader")
+
+const LANES: int = 16
+const DEEP: int = 13
+const NEAR: float = -0.72
+const SHIP_DEPTH: float = 0.17
+const SHOT_REACH: float = 5.6
+const SHOT_SPEED: float = 26.0
+const FIRE_EVERY: float = 0.115
+const ROCKS_PER_POWER: int = 4
+const THREE_GUNS: int = 12
+const FIVE_GUNS: int = 24
+const GATE_TIMES: Array[float] = [15.0, 30.0]
+const FAR_AWAY: float = 1000000.0
+const WALL_COLUMNS: int = 96
+const WALL_ROWS: int = 40
+const SHADOW := Color("04060f")
+const RED := Color("ff3c54")
+const ORANGE := Color("ffa046")
+const GOLD := Color("ffd65a")
+const WORLDS := [
+	{"light": Color("ff9632"), "core": Color("ffecc8")},
+	{"light": Color("6e96ff"), "core": Color("e2ecff")},
+	{"light": Color("ff78be"), "core": Color("fff6d6")},
+]
+
+var way: float = 0.0
+var rush: float = 2.0
+var bend: Vector2
+var hole: Vector2
+var gates: Array[float] = []
+var ship_lane: float = 4.0
+var target_lane: float = 4.0
+var turn_side: float = 1.0
+var held_for: float = 0.0
+var pressed_lane: float = 4.0
+var tap_step: float = 0.0
+var locked_rock: Dictionary = {}
+var last_pointer: Vector2
+var tilt: float = 0.0
+var nudge_direction: Vector2
+var trail: Array[Dictionary] = []
+var rocks: Array[Dictionary] = []
+var arriving: Array[Dictionary] = []
+var shots: Array[Dictionary] = []
+var lights: Array[Dictionary] = []
+var next_wave: float = 0.4
+var next_shot: float = 0.0
+var chain: int = 0
+var toward_power: int = 0
+var message: String = ""
+var message_color: Color
+var message_for: float = 0.0
+
+var _shot_player := AudioStreamPlayer.new()
+var _walls := Node2D.new()
+var _wall_look := ShaderMaterial.new()
+var _lights := Node2D.new()
+var _light_points := PackedVector2Array()
+var _light_colors := PackedColorArray()
+var _light_corners := PackedInt32Array()
 
 func _ready() -> void:
-	parent.issue_opened.connect(func() -> void: game.start_game())
-	game.on_issue_resolved.connect(func() -> void: parent.issue_resolved.emit())
-	game.on_game_lost.connect(func() -> void: issue_failed())
-	_adapt_difficulty()
-	
+	super()
+	good_round = 1.0
+	_shot_player.stream = SHOT_SOUND
+	_shot_player.bus = &"Sound FX"
+	_shot_player.volume_db = -24.0
+	add_child(_shot_player)
+	var space := ColorRect.new()
+	space.color = Color.BLACK
+	space.size = Vector2(4096, SCREEN_HEIGHT)
+	_wall_look.shader = WALLS
+	_walls.material = _wall_look
+	_walls.draw.connect(_draw_walls)
+	_lights.material = ShaderMaterial.new()
+	_lights.material.shader = LIGHT
+	_lights.draw.connect(_draw_lights)
+	for layer in [space, _walls, _lights]:
+		layer.show_behind_parent = true
+		_canvas.add_child(layer)
 
-func issue_failed() -> void:
-	parent.issue_failed.emit()
+func setup() -> void:
+	last_pointer = get_viewport().get_mouse_position() / _picture.scale.x
+	bend = _swing_at(way)
 
-func segment_completed() -> void:
-	parent.on_issue_segment_success()
+func advance(delta: float) -> void:
+	super(delta)
+	var speed := 2.0
+	if phase == Phase.PLAYING:
+		speed = _pace()
+	elif celebrating():
+		speed = _pace() * (1.0 + finished_for * 3.0)
+	rush += (speed - rush) * minf(1.0, delta * 4.0)
+	way += (rush if phase == Phase.FINISHED else minf(rush, 4.0)) * delta
+	bend = _swing_at(way)
+	message_for = maxf(0.0, message_for - delta)
+	for light in lights:
+		light.age += delta
+		if not light.missed:
+			light.depth += delta * 2.0
+	lights = lights.filter(func(light): return light.age < light.life)
+	for step in trail:
+		step.age += delta
+	trail = trail.filter(func(step): return step.age < 0.42)
+	_lights.queue_redraw()
 
-func segment_failed() -> void:
-	parent.on_issue_segment_failed()
+func nudge() -> Vector2:
+	return (nudge_direction * shake * 3.6).round() * _picture.scale.x
 
-func _adapt_difficulty() -> void:
-	match difficulty_manager.current_difficulty:
-		DifficultyOrganizer.DIFFICULTY.EASY:
-			parent.hp_revive_per_issue_segment = 3
-			game._set_enemy_spawn_interval(1.5)
-		DifficultyOrganizer.DIFFICULTY.MEDIUM:
-			parent.hp_revive_per_issue_segment = 2
-			game._set_enemy_spawn_interval(1.3)
-		DifficultyOrganizer.DIFFICULTY.HARD:
-			parent.hp_revive_per_issue_segment = 2
-			game._set_enemy_spawn_interval(1.2)
-		DifficultyOrganizer.DIFFICULTY.INSANE:
-			parent.hp_revive_per_issue_segment = 1
-			game._set_enemy_spawn_interval(1)
+func paint_sky() -> void:
+	pass
+
+func idle(delta: float) -> void:
+	_steer(delta)
+
+func play(delta: float) -> void:
+	_steer(delta)
+	if gates.size() < GATE_TIMES.size() and played > GATE_TIMES[gates.size()]:
+		gates.append(way + DEEP)
+	_send_rocks(delta)
+	_fire(delta)
+	_move_rocks(delta)
+	_move_shots(delta)
+	rocks = rocks.filter(func(rock_left): return not rock_left.gone)
+	shots = shots.filter(func(shot): return not shot.gone)
+
+func on_finish() -> void:
+	for left in rocks:
+		sparks(_place(left.lane, left.depth), 8, [_tint(left.depth, "light"), Color.WHITE], 30)
+	rocks.clear()
+	arriving.clear()
+	shots.clear()
+
+func _pace() -> float:
+	return (3.7 + 3.0 * played / duration) * (1.0 + level * 0.13)
+
+func _wrap(lane: float) -> float:
+	return fposmod(lane, LANES)
+
+func _between(to: float, from: float) -> float:
+	return fposmod(to - from + LANES / 2.0, LANES) - LANES / 2.0
+
+func _lane_toward(direction: Vector2) -> float:
+	return _wrap(direction.angle() / TAU * LANES)
+
+func _steer(delta: float) -> void:
+	var keys := Vector2(_pressed("move_right") - _pressed("move_left"), _pressed("move_down") - _pressed("move_up"))
+	if keys != Vector2.ZERO:
+		_steer_with_keys(keys, delta)
+	elif held_for > 0.0:
+		_settle()
+	elif pointer.distance_to(last_pointer) > 0.5:
+		locked_rock = {}
+		target_lane = _lane_toward((pointer - _middle()) / _radius())
+	last_pointer = pointer
+	if not locked_rock.is_empty():
+		target_lane = locked_rock.lane
+		if locked_rock.gone:
+			locked_rock = {}
+	var step := clampf(_between(target_lane, ship_lane) * (1.0 - exp(-20.0 * delta)), -34.0 * delta, 34.0 * delta)
+	ship_lane = _wrap(ship_lane + step)
+	next_shot -= absf(step) * 0.055
+	tilt = lerpf(tilt, clampf(step / maxf(delta, 0.001) * 0.022, -0.5, 0.5), 0.2)
+	trail.append({"lane": ship_lane, "age": 0.0})
+
+func _pressed(action: StringName) -> float:
+	return 1.0 if Input.is_action_pressed(action) or Input.is_action_just_pressed(action) else 0.0
+
+func _steer_with_keys(keys: Vector2, delta: float) -> void:
+	locked_rock = {}
+	var away := _between(_lane_toward(keys), target_lane)
+	if absf(away) < 7.0 and away != 0.0:
+		turn_side = signf(away)
+	if held_for == 0.0:
+		pressed_lane = target_lane
+		tap_step = turn_side * minf(1.0, absf(away))
+	held_for += delta
+	var speed := 8.0 + 14.0 * minf(1.0, held_for / 0.16)
+	target_lane = _wrap(target_lane + turn_side * minf(absf(away), speed * delta))
+
+func _settle() -> void:
+	held_for = 0.0
+	var is_tap := absf(_between(target_lane, pressed_lane)) < absf(tap_step)
+	if is_tap:
+		target_lane = _wrap(pressed_lane + tap_step)
+	var reach := 0.8 if is_tap else 1.6
+	for near in rocks:
+		if near.depth > SHOT_REACH + 2.0 or absf(_between(near.lane, target_lane)) > reach:
+			continue
+		if locked_rock.is_empty() or near.depth < locked_rock.depth:
+			locked_rock = near
+	if not is_tap:
+		target_lane = floorf(target_lane) + 0.5
+
+func _send_rocks(delta: float) -> void:
+	next_wave -= delta
+	if next_wave <= 0.0 and played < duration - 2.2:
+		var progress := played / duration
+		next_wave = _add_wave(progress) * (1.12 - 0.4 * progress) / (1.0 + level * 0.12)
+	for coming in arriving:
+		if coming.at > played:
+			continue
+		coming.gone = true
+		rocks.append({
+			"lane": coming.lane,
+			"depth": float(DEEP),
+			"orange": coming.orange,
+			"kind": randi() % 4,
+			"turn": randf() * TAU,
+			"spin": randf_range(-2.4, 2.4),
+			"pace": randf_range(0.94, 1.06),
+			"side": [-1.0, 1.0].pick_random(),
+			"gone": false,
+		})
+	arriving = arriving.filter(func(coming): return not coming.gone)
+
+func _add_wave(progress: float) -> float:
+	var lane := randi() % LANES + 0.5
+	var side: int = [-1, 1].pick_random()
+	match randi_range(0, 1 if progress < 0.12 else 4):
+		0:
+			for i in 11:
+				_add_rock(lane + i * side, i * (0.17 - 0.04 * progress))
+			return 1.8
+		1:
+			for i in 5:
+				_add_rock(lane + i, i * 0.2)
+				_add_rock(lane - i, i * 0.2 + 0.1)
+			return 1.6
+		2:
+			for i in 4:
+				_add_rock(lane + i * 4, i * 0.32)
+			return 1.4
+		3:
+			for i in 3:
+				_add_rock(lane + i * 2, i * 0.3, true)
+			return 1.5
+	for group in 2:
+		for i in 4:
+			_add_rock(lane + group * 7 + i, group * 0.7)
+	return 1.7
+
+func _add_rock(lane: float, delay: float, orange: bool = false) -> void:
+	arriving.append({"lane": _wrap(lane), "at": played + delay, "orange": orange, "gone": false})
+
+func _guns() -> Array:
+	if chain >= FIVE_GUNS:
+		return [-1.0, -0.5, 0.0, 0.5, 1.0]
+	if chain >= THREE_GUNS:
+		return [-0.7, 0.0, 0.7]
+	return [0.0]
+
+func _fire(delta: float) -> void:
+	next_shot -= delta
+	if next_shot > 0.0:
+		return
+	next_shot = FIRE_EVERY
+	for gun in _guns():
+		shots.append({"lane": _wrap(ship_lane + gun), "depth": 0.25, "gone": false})
+	_shot_player.pitch_scale = randf_range(0.95, 1.1)
+	_shot_player.play()
+
+func _move_rocks(delta: float) -> void:
+	for moving in rocks:
+		moving.depth -= _pace() * moving.pace * delta
+		moving.turn += moving.spin * delta
+		if moving.orange:
+			moving.lane = _wrap(moving.lane + moving.side * 1.6 * delta)
+
+func _move_shots(delta: float) -> void:
+	for shot in shots:
+		var from: float = shot.depth
+		shot.depth += SHOT_SPEED * delta
+		shot.gone = shot.depth > SHOT_REACH
+		for target in rocks:
+			if target.gone or absf(_between(target.lane, shot.lane)) >= 0.55:
+				continue
+			if target.depth <= minf(shot.depth, SHOT_REACH) and target.depth >= from - 0.7:
+				shot.gone = true
+				_break(target)
+				break
+	for target in rocks:
+		if not target.gone and target.depth <= 0.0:
+			_let_through(target)
+
+func _break(target: Dictionary) -> void:
+	target.gone = true
+	chain += 1
+	var at := _place(target.lane, target.depth)
+	var zoom := _zoom(target.depth)
+	var color: Color = ORANGE if target.orange else _tint(target.depth, "light")
+	_add_light(target, color)
+	if target.orange:
+		explosion(at, EXPLOSION, zoom * 1.5)
+	else:
+		rock_pieces(at, zoom * 1.5)
+	sparks(at, 10, [color, color, Color.WHITE], 20.0 + 60.0 * zoom)
+	sound("smash", minf(2.0, 0.9 + chain * 0.02), -9.0)
+	toward_power += 1
+	if toward_power == ROCKS_PER_POWER:
+		toward_power = 0
+		reward(1, at)
+	if chain == THREE_GUNS:
+		_say("Three guns", Color("eaffff"))
+		sound("upgrade", 1.4, -6.0)
+	elif chain == FIVE_GUNS:
+		_say("Five guns", GOLD)
+		sound("upgrade", 1.7, -6.0)
+
+func _let_through(target: Dictionary) -> void:
+	target.gone = true
+	if chain >= THREE_GUNS:
+		_say("Guns lost", Color("ff8a96"))
+	chain = 0
+	var at := _place(target.lane, 0.0)
+	_add_light(target, RED, true)
+	if shake <= 0.0:
+		nudge_direction = Vector2.from_angle(target.lane / LANES * TAU)
+	mistake(at)
+	_signs[-1].at = at.lerp(_middle(), 0.16)
+	sparks(at, 14, [RED, Color("ffb0a0"), Color("8f86a8")], 60)
+
+func _add_light(target: Dictionary, color: Color, missed: bool = false) -> void:
+	lights.append({"lane": target.lane, "depth": target.depth, "color": color, "missed": missed, "age": 0.0, "life": 0.8 if missed else 0.55})
+
+func _say(text: String, color: Color) -> void:
+	message = text
+	message_color = color
+	message_for = 1.1
+
+func _middle() -> Vector2:
+	return Vector2(size.x / 2.0, size.y / 2.0 + 8.0)
+
+func _radius() -> Vector2:
+	return Vector2(maxf(size.x / 2.0 - 48.0, size.x * 0.34), 158.0)
+
+func _swing_at(distance: float) -> Vector2:
+	return Vector2(sin(distance * 0.06) * 260.0 + sin(distance * 0.031 + 1.0) * 200.0, cos(distance * 0.05) * 120.0)
+
+func _gate(number: int) -> float:
+	return gates[number] if gates.size() > number else FAR_AWAY
+
+func _tilt_at(distance: float) -> float:
+	return PI / 2.0 * (1.0 - smoothstep(0.0, 7.0, distance - _gate(0))) - maxf(0.0, distance - _gate(1)) * 0.07
+
+func _zoom(depth: float) -> float:
+	return 1.0 / (1.0 + depth * 0.85)
+
+func _world_at(distance: float) -> float:
+	var world := 0.0
+	for gate in gates:
+		world += smoothstep(0.0, 1.5, distance - gate)
+	return world
+
+func _tint(depth: float, part: String) -> Color:
+	var world := _world_at(way + depth)
+	var index := mini(int(world), WORLDS.size() - 1)
+	return WORLDS[index][part].lerp(WORLDS[mini(index + 1, WORLDS.size() - 1)][part], world - index)
+
+func _place(lane: float, depth: float) -> Vector2:
+	var angle := lane / LANES * TAU
+	var edge := Vector2.from_angle(angle) * _radius() * (1.0 - 0.07 * cos(angle * 4.0))
+	var along := Vector2.from_angle(_tilt_at(way + depth))
+	var across := Vector2(-along.y, along.x)
+	var zoom := _zoom(depth)
+	var at := along * edge.dot(along) * (0.52 + 0.48 * zoom)
+	at += across * edge.dot(across) * zoom * (1.0 - 0.88 * smoothstep(0.0, 9.0, depth))
+	if depth > 0.0:
+		at += (_swing_at(way + depth) - bend) * zoom * 0.55
+	return _middle() + at
+
+func _draw_walls() -> void:
+	var points := PackedVector2Array()
+	var places := PackedVector2Array()
+	var corners_of_panels := PackedInt32Array()
+	for row in WALL_ROWS + 1:
+		var zoom := lerpf(_zoom(DEEP), _zoom(NEAR), pow(float(row) / WALL_ROWS, 1.7))
+		for column in WALL_COLUMNS + 1:
+			points.append(Vector2.ZERO)
+			places.append(Vector2(float(column) / WALL_COLUMNS * LANES, zoom))
+	for row in WALL_ROWS:
+		for column in WALL_COLUMNS:
+			var first := row * (WALL_COLUMNS + 1) + column
+			var below := first + WALL_COLUMNS + 1
+			corners_of_panels.append_array([first, first + 1, below + 1, first, below + 1, below])
+	var item := _walls.get_canvas_item()
+	RenderingServer.canvas_item_set_custom_rect(item, true, Rect2(0, 0, 4096, SCREEN_HEIGHT))
+	RenderingServer.canvas_item_add_triangle_array(item, corners_of_panels, points, PackedColorArray([Color.WHITE]), places)
+
+func paint() -> void:
+	hole = (_place(0, DEEP) + _place(LANES / 2.0, DEEP)) / 2.0
+	_light_walls()
+	for shown in _far_to_near(rocks):
+		_paint_rock(shown)
+	paint_effects()
+	if _is_ship_visible():
+		_paint_ship()
+	_paint_words()
+
+func _light_walls() -> void:
+	var waves := PackedVector4Array()
+	var wave_colors := PackedVector3Array()
+	var misses := PackedVector2Array()
+	for light in lights:
+		var strength: float = 1.0 - light.age / light.life
+		if light.missed:
+			misses.append(Vector2(light.lane, strength))
+		else:
+			waves.append(Vector4(light.lane, light.depth, strength, 0.0))
+			wave_colors.append(Vector3(light.color.r, light.color.g, light.color.b))
+	waves = waves.slice(-8)
+	wave_colors = wave_colors.slice(-8)
+	misses = misses.slice(-4)
+	waves.resize(8)
+	wave_colors.resize(8)
+	misses.resize(4)
+	_set_wall("screen", size)
+	_set_wall("middle", _middle())
+	_set_wall("radius", _radius())
+	_set_wall("bend", bend)
+	_set_wall("way", way)
+	_set_wall("gates", Vector2(_gate(0), _gate(1)))
+	_set_wall("ship_lane", ship_lane)
+	_set_wall("ship_light", 0.0 if phase == Phase.FINISHED else 1.0)
+	_set_wall("waves", waves)
+	_set_wall("wave_colors", wave_colors)
+	_set_wall("misses", misses)
+
+func _set_wall(part: StringName, value: Variant) -> void:
+	_wall_look.set_shader_parameter(part, value)
+
+func _far_to_near(things: Array[Dictionary]) -> Array[Dictionary]:
+	var sorted := things.duplicate()
+	sorted.sort_custom(func(one, other): return one.depth > other.depth)
+	return sorted
+
+func _draw_lights() -> void:
+	_light_points.clear()
+	_light_colors.clear()
+	_light_corners.clear()
+	_light_slit()
+	for shown in _far_to_near(rocks):
+		_light_rock(shown)
+	if _is_ship_visible():
+		_light_ship()
+	for shot in _far_to_near(shots):
+		_light_shot(shot)
+	if phase == Phase.READY:
+		_shade_hint()
+	RenderingServer.canvas_item_add_triangle_array(_lights.get_canvas_item(), _light_corners, _light_points, _light_colors)
+
+func _shape(points: PackedVector2Array, color: Color, strength: float) -> void:
+	var first := _light_points.size()
+	var shown := Color(color, strength / 2.0)
+	_light_points.append_array(points)
+	for i in points.size():
+		_light_colors.append(shown)
+	for i in range(2, points.size()):
+		_light_corners.append_array([first, first + i - 1, first + i])
+
+func _bar(from: Vector2, to: Vector2, color: Color, width: float, strength: float = 1.0) -> void:
+	var half := maxf(0.72, width / 2.0)
+	var angle := (to - from).angle()
+	var points := PackedVector2Array()
+	for i in 5:
+		points.append(to + Vector2.from_angle(angle - PI / 2.0 + i * PI / 4.0) * half)
+	for i in 5:
+		points.append(from + Vector2.from_angle(angle + PI / 2.0 + i * PI / 4.0) * half)
+	_shape(points, color, strength)
+
+func _blade(from: Vector2, to: Vector2, color: Color, width: float, strength: float, tip: float) -> void:
+	var side := (to - from).normalized().orthogonal() * width / 2.0
+	var start := from.lerp(to, tip)
+	var end := to.lerp(from, tip)
+	_shape([from, start + side, end + side, to, end - side, start - side], color, strength)
+
+func _halo(at: Vector2, radius: float, color: Color, strength: float) -> void:
+	var first := _light_points.size()
+	_light_points.append(at)
+	_light_colors.append(Color(color, strength / 2.0))
+	for i in 16:
+		_light_points.append(at + Vector2.from_angle(i * TAU / 16.0) * radius)
+		_light_colors.append(Color(color, 0.0))
+		_light_corners.append_array([first, first + 1 + i, first + 1 + (i + 1) % 16])
+
+func _light_slit() -> void:
+	var direction := Vector2.from_angle(_tilt_at(way + DEEP))
+	var reach := direction * (direction * _radius()).length() * 0.56
+	var color := _tint(DEEP, "light")
+	_blade(hole - reach * 1.2, hole + reach * 1.2, color.lerp(Color("0a081e"), 0.35), 26.0, 0.3, 1.0 / 3.0)
+	_blade(hole - reach * 1.15, hole + reach * 1.15, color, 14.0, 0.5, 1.0 / 3.0)
+	_blade(hole - reach * 1.1, hole + reach * 1.1, color, 7.0, 1.0, 1.0 / 4.0)
+	_blade(hole - reach * 1.05, hole + reach * 1.05, _tint(DEEP, "core"), 3.0, 1.0, 1.0 / 8.0)
+
+func _rock_zoom(depth: float) -> float:
+	return 1.16 * pow(_zoom(maxf(0.0, depth)), 0.72)
+
+func _light_rock(shown: Dictionary) -> void:
+	var at := _place(shown.lane, maxf(0.0, shown.depth))
+	if shown.orange:
+		_halo(at, 46.0 * _rock_zoom(shown.depth), Color("ff8c32"), 1.2)
+	else:
+		_halo(at, 46.0 * _rock_zoom(shown.depth), SHADOW, 1.9)
+
+func _paint_rock(shown: Dictionary) -> void:
+	var at := _place(shown.lane, maxf(0.0, shown.depth))
+	var zoom := _rock_zoom(shown.depth)
+	var fade := clampf((DEEP - shown.depth) / 1.5, 0.0, 1.0)
+	if shown.orange:
+		var frame := int(clock * 12.0 + shown.kind) % 7
+		sprite(ORANGE_ROCK, Rect2(frame * 64, 0, 64, 64), at, 0.0, Color(1, 1, 1, fade), zoom * 1.12)
+		return
+	sprite(ROCKS[shown.kind], Rect2(0, 0, 64, 64), at, shown.turn, Color(2, 2, 2, fade), zoom)
+
+func _light_shot(shot: Dictionary) -> void:
+	var from := _place(shot.lane, shot.depth)
+	var to := _place(shot.lane, shot.depth + 0.7)
+	var color := Color("ffbe3c") if chain >= FIVE_GUNS else Color("3cdce6")
+	var zoom := _zoom(shot.depth)
+	_bar(from, to, SHADOW, 13.0 * zoom + 3.0)
+	_bar(from, to, color, 8.0 * zoom + 1.5)
+	_bar(from, to, Color.WHITE, 3.4 * zoom + 0.8)
+
+func _ship_color() -> Color:
+	if chain >= FIVE_GUNS:
+		return Color("ffb032")
+	return Color("78ffeb") if chain >= THREE_GUNS else Color("3cbeff")
+
+func _is_ship_visible() -> bool:
+	return phase != Phase.FINISHED or (did_well and finished_for < 1.15)
+
+func _ship_depth() -> float:
+	if phase == Phase.FINISHED:
+		return pow(clampf(finished_for / 1.1, 0.0, 1.0), 1.6) * 11.0
+	return SHIP_DEPTH
+
+func _ship_zoom() -> float:
+	if phase == Phase.FINISHED:
+		return 0.95 * maxf(0.12, _zoom(_ship_depth()))
+	return 0.95
+
+func _light_ship() -> void:
+	var color := _ship_color()
+	_light_trail(color)
+	var at := _place(ship_lane, _ship_depth())
+	var zoom := _ship_zoom()
+	var back := (at - hole).normalized() * zoom
+	var flame := 20.0 + 6.0 * sin(clock * 40.0)
+	_halo(at, 50.0 * zoom, SHADOW, 1.8)
+	_bar(at + back * 12.0, at + back * (13.0 + flame * 0.7), color, 11.0 * zoom)
+	_bar(at + back * 12.0, at + back * (13.0 + flame), color.lerp(Color.WHITE, 0.55), 6.0 * zoom)
+	_bar(at + back * 12.0, at + back * (13.0 + flame * 0.8), Color.WHITE, 3.0 * zoom)
+
+func _paint_ship() -> void:
+	var at := _place(ship_lane, _ship_depth())
+	var shooting := phase == Phase.PLAYING and next_shot > FIRE_EVERY * 0.5
+	var facing := (hole - at).angle() + PI / 2.0
+	sprite(SHIP, Rect2(192 if shooting else 0, 0, 64, 71), at, facing + tilt, Color(1.45, 1.45, 1.45), _ship_zoom())
+
+func _light_trail(color: Color) -> void:
+	for band in [[13.0, 0.5, color], [5.0, 1.0, color], [2.0, 1.0, color.lerp(Color.WHITE, 0.6)]]:
+		for i in range(1, trail.size()):
+			var turned := absf(_between(trail[i].lane, trail[i - 1].lane))
+			if turned == 0.0 or turned > 3.0:
+				continue
+			var strength: float = 1.0 - trail[i].age / 0.42
+			_bar(_behind_ship(trail[i - 1]), _behind_ship(trail[i]), band[2], band[0] * strength, band[1] * minf(1.0, strength * 1.6))
+
+func _behind_ship(step: Dictionary) -> Vector2:
+	return _middle() + (_place(step.lane, 0.0) - _middle()) * (0.93 + step.age / 0.42 * 0.16)
+
+func _paint_words() -> void:
+	if phase == Phase.PLAYING and chain > 4:
+		words(str(chain), hole + Vector2(0, 7), GOLD if chain >= FIVE_GUNS else Color.WHITE, true, 3 if chain >= THREE_GUNS else 2)
+	if message_for > 0.0 and phase == Phase.PLAYING:
+		words(message, Vector2(size.x / 2.0, size.y - 12.0), Color(message_color, minf(1.0, message_for * 3.0)), true, 3)
+	if celebrating() and finished_for > 0.3:
+		words("Fixed!", _middle() + Vector2(0, 66), LIGHT_TEAL, true, 5)
+	if phase == Phase.READY:
+		_paint_hint()
+
+func _hint_place() -> Vector2:
+	return Vector2(maxf(8.0, _middle().x - 214.0), _middle().y - 24.0).round()
+
+func _shade_hint() -> void:
+	var outside := Rect2(_hint_place() - Vector2(22, 14), Vector2(210, 78))
+	var inside := outside.grow_individual(-40, -24, -40, -24)
+	var first := _light_points.size()
+	for box in [outside, inside]:
+		for corner in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
+			_light_points.append(box.position + box.size * corner)
+			_light_colors.append(Color(SHADOW, 0.85 if box == inside else 0.0))
+	for i in 4:
+		var next := (i + 1) % 4
+		for corner in [i, next, next + 4, i, next + 4, i + 4]:
+			_light_corners.append(first + corner)
+	for corner in [4, 5, 6, 4, 6, 7]:
+		_light_corners.append(first + corner)
+
+func _paint_hint() -> void:
+	var start := _hint_place()
+	_canvas.draw_texture_rect_region(MOUSE, Rect2(start, Vector2(14, 20)), Rect2(0, 0, 14, 20))
+	var text_x := 22
+	if size.x > 200.0:
+		_canvas.draw_texture_rect_region(KEYS, Rect2(start + Vector2(22, 0), Vector2(48, 19)), Rect2(21, 6, 48, 19))
+		text_x = 80
+	words("Fly around", start + Vector2(text_x, 16), Color.WHITE)
+	_canvas.draw_texture_rect_region(MOUSE, Rect2(start + Vector2(0, 30), Vector2(14, 20)), Rect2(14, 0, 14, 20))
+	words("or Space to start", start + Vector2(22, 46), Color.WHITE)
