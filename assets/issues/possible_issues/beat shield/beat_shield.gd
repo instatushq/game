@@ -11,7 +11,7 @@ const BAR: float = 4.0
 const WAY: float = TAU / 8.0
 const SHIELD: float = 66.0
 const FURTHEST: float = 142.0
-const LATE: float = 0.24
+const LATE: float = 0.3
 const RIGHT_ON: float = 0.16
 const TICKS: int = 96
 const DEPTH: float = 9.0
@@ -88,8 +88,7 @@ func _listen(delta: float) -> void:
 		return
 	beat += gap
 	next_bar = 0.0
-	for pulse in pulses:
-		pulse.lands += gap
+	pulses.clear()
 
 ## Space drifts forward and back again every 16 beats, with a push on each beat.
 ## A long streak makes it all stronger.
@@ -218,19 +217,17 @@ func _judge(pulse: Dictionary) -> void:
 			_get_hurt(pulse.angle)
 		pulse.let_by = true
 		pulse.done = pulse.done or late > 0.45
-	elif off < _half() + 0.1:
+	elif off < _half() + 0.1 and not pulse.let_by:
 		pulse.done = true
 		_block(pulse, off)
-	elif late > LATE and not pulse.let_by:
-		pulse.let_by = true
 	elif late > 0.45:
 		pulse.done = true
 		if safe_for <= 0.0:
 			_get_hurt(pulse.angle, 26.0)
+	elif late > LATE:
+		pulse.let_by = true
 
 func _block(pulse: Dictionary, off: float) -> void:
-	if pulse.let_by:
-		return
 	var at := center + Vector2.from_angle(pulse.angle) * SHIELD
 	blocked += 1
 	streak += 1
