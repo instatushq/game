@@ -104,6 +104,7 @@ func _on_timer_timeout() -> void:
 		_generate_random_issue(_get_random_issueless_zone())
 
 func _on_issue_resolved(zone: IssueArea2D, issue_instance: Issue) -> void:
+	game_manager.game_stats.repairs += 1
 	_fixed_issues_count += 1
 	if _fixed_issues_count % game_manager.increase_difficulty_each_game == 0:
 		difficulty_manager.increase_difficulty()

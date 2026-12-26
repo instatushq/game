@@ -3,27 +3,48 @@ class_name GameStats extends Node2D
 const RUNS_ADDRESS: String = "https://api.instatus.com/game/runs"
 const RETRY_DELAY: float = 10.0
 const MOST_TRIES: int = 4
+const CHECK_IN_DELAY: float = 30.0
 
 var current_score: int = 0
+var repairs: int = 0
 var run_id: String = ""
 
 var _tries: int = 0
 var _request := HTTPRequest.new()
 var _retry := Timer.new()
+var _check_in_request := HTTPRequest.new()
+var _check_in := Timer.new()
 
 func _ready() -> void:
 	_retry.one_shot = true
 	_retry.timeout.connect(_ask_for_run)
 	_request.request_completed.connect(_on_run_answered)
-	add_child(_retry)
-	add_child(_request)
+	_check_in.timeout.connect(_send_check_in)
+	for node in [_retry, _request, _check_in, _check_in_request]:
+		add_child(node)
 
-## The server times every run from this moment, and only saves a score that fits that time.
+## The server follows every run from this moment, and only saves a score that fits what it saw.
 func start_run() -> void:
 	run_id = ""
+	current_score = 0
+	repairs = 0
 	_tries = 0
 	_retry.stop()
+	_check_in.start(CHECK_IN_DELAY)
 	_ask_for_run()
+
+func finish_run() -> void:
+	_check_in.stop()
+
+func _send_check_in() -> void:
+	if run_id.is_empty(): return
+	_check_in_request.cancel_request()
+	_check_in_request.request(
+		RUNS_ADDRESS + "/" + run_id + "/check-ins",
+		["Content-Type: application/json"],
+		HTTPClient.METHOD_POST,
+		JSON.stringify({"score": current_score, "repairs": repairs})
+	)
 
 func _ask_for_run() -> void:
 	_tries += 1

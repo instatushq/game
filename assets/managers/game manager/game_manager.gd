@@ -100,6 +100,7 @@ func _on_close_issue(_issue: Issue) -> void:
 	post_processing.toggle_vignette(true)
 
 func _exit_tree() -> void:
+	game_stats.finish_run()
 	game_track.finish_now()
 
 func _on_score_timer_timeout() -> void:
