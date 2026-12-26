@@ -1,6 +1,6 @@
 class_name BarrelInvader extends Node2D
 
-const MOST_HITS: int = 4
+const MOST_HITS: int = 5
 const FEWEST_BARRELS: int = 20
 const MOST_GUNS: int = 3
 const GUN_WORDS: Array[String] = ["", "Two guns", "Three guns"]

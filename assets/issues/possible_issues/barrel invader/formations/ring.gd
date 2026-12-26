@@ -1,37 +1,49 @@
-## Two rings of barrels turning around a TNT barrel as they come down.
+## Rings of barrels turning around a TNT barrel as they come down.
 class_name RingFormation extends Formation
 
 const RADIUS: float = 43.0
 const COUNT: int = 9
-const TURN_SPEED: float = 1.25
-const SWAY: float = 24.0
-const SPEEDS: Array[float] = [14.0, 17.0, 20.0, 23.0]
+const SIDES: Array[float] = [-1.0, 1.0, 0.0]
+const SPREAD: float = 0.18
+const LEAST_SPREAD: float = 58.0
+const WIDTH_FOR_ALL: float = 500.0
+const WAITS: Array[float] = [0.0, 1.6, 5.2]
+const TURN_SPEEDS: Array[float] = [1.45, 1.6, 1.8, 2.0]
+const SWAY: float = 30.0
+const SPEEDS: Array[float] = [17.0, 19.0, 21.0, 23.0]
 const START_Y: float = -210.0
 const ARRIVED_Y: float = -88.0
 const ARRIVAL: float = 1.1
-const SECOND_RING_WAIT: float = 1.6
+const DROP_WAITS: Array[float] = [1.7, 1.45, 1.25, 1.1]
+const DROP_SPEEDS: Array[float] = [140.0, 150.0, 160.0, 172.0]
 
 var rings: Array[Dictionary] = []
 
 func build() -> void:
 	title = "The ring"
-	most_time = 11.0
-	for side in 2:
-		var direction := 1 if side == 0 else -1
-		var middle := Vector2(-direction * width * 0.18, START_Y)
-		var ring := {"middle": middle, "direction": direction, "wait": side * SECOND_RING_WAIT, "barrels": []}
+	most_time = 14.0
+	next_drop = ARRIVAL + DROP_WAITS[level]
+	var count := SIDES.size() if width >= WIDTH_FOR_ALL else SIDES.size() - 1
+	for i in count:
+		var direction := 1 if i % 2 == 0 else -1
+		var middle := Vector2(SIDES[i] * maxf(LEAST_SPREAD, width * SPREAD), START_Y)
+		var ring := {"middle": middle, "direction": direction, "wait": WAITS[i], "barrels": []}
 		ring.center = add(Barrel.Kind.TNT, middle)
-		for i in COUNT:
-			ring.barrels.append(add(Barrel.Kind.HARD if i % 4 == 2 else Barrel.Kind.NORMAL, middle))
+		for j in COUNT:
+			ring.barrels.append(add(Barrel.Kind.HARD if j % 3 == 2 else Barrel.Kind.NORMAL, middle))
 		rings.append(ring)
 
-func move(_delta: float, _ship: Vector2) -> void:
+func move(delta: float, ship: Vector2) -> void:
 	for ring in rings:
-		var middle := Vector2(ring.middle.x + sin(time * 0.7) * SWAY * ring.direction, _height(time - ring.wait))
+		var middle := Vector2(ring.middle.x + sin(time * 0.9) * SWAY, _height(time - ring.wait))
 		ring.center.at = middle
 		for i in COUNT:
-			var angle: float = TAU * i / COUNT + time * TURN_SPEED * ring.direction
-			ring.barrels[i].at = middle + Vector2.from_angle(angle) * RADIUS
+			var barrel: Barrel = ring.barrels[i]
+			if barrel.is_loose:
+				continue
+			var angle: float = TAU * i / COUNT + time * TURN_SPEEDS[level] * ring.direction
+			barrel.at = middle + Vector2.from_angle(angle) * RADIUS
+	drop_nearest(delta, ship, DROP_WAITS[level], DROP_SPEEDS[level])
 
 func _height(ring_time: float) -> float:
 	var arrived := 1.0 - pow(1.0 - clampf(ring_time / ARRIVAL, 0.0, 1.0), 3)

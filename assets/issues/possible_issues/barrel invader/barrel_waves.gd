@@ -37,7 +37,7 @@ const SMALLEST_CHAIN: int = 3
 const BEST_CHAIN_POWER: int = 5
 const BARRELS_PER_POWER: int = 4
 const REST: float = 0.6
-const DROP_SPEEDS: Array[float] = [1.0, 1.12, 1.25, 1.4]
+const DROP_SPEEDS: Array[float] = [1.1, 1.2, 1.3, 1.42]
 const BREAK_BLASTS: Array[Vector2] = [Vector2(-26, -20), Vector2(24, 14), Vector2(-8, 34), Vector2(6, -6)]
 const BREAK_WAIT: float = 0.36
 const ENDING_REST: float = 0.9
@@ -98,6 +98,7 @@ func _move(delta: float) -> void:
 		big_barrel.advance(delta)
 	for barrel in barrels:
 		if barrel.is_loose:
+			barrel.speed = barrel.speed.move_toward(barrel.top_speed, barrel.gain * delta)
 			barrel.at += barrel.speed * delta
 			barrel.turn += barrel.spin * delta
 		if barrel.at.y > BOTTOM:
@@ -248,6 +249,7 @@ func _on_cracked() -> void:
 
 func _on_big_barrel_broke() -> void:
 	game.break_big_barrel(game.parent_issue.screen_place(big_barrel))
+	_clear_barrels()
 	for place in BREAK_BLASTS:
 		effects.explosion(big_barrel.position + place, 2)
 		game.shake(0.7)
@@ -258,6 +260,11 @@ func _on_big_barrel_broke() -> void:
 	game.shake(1.0)
 	await get_tree().create_timer(ENDING_REST).timeout
 	game.finish_game()
+
+func _clear_barrels() -> void:
+	for barrel in barrels:
+		barrel.is_gone = true
+		effects.pieces(barrel.at, 12, BarrelEffects.BLUE, 70.0)
 
 func _sound(sound_name: String, pitch: float = 1.0, volume: float = 0.0) -> void:
 	for player in _players:

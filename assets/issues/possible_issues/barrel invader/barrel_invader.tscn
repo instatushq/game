@@ -40,7 +40,7 @@ outline_color = Color(0, 0, 0, 1)
 script = ExtResource("1_geevi")
 title = "Barrel invader"
 how_to = "Shoot the barrels"
-seconds = 60
+seconds = 70
 power = 20
 track = "barrel-invader"
 spawn_position = Vector2(0, 0)
@@ -124,12 +124,12 @@ grow_vertical = 2
 size_flags_horizontal = 4
 theme = SubResource("Theme_3tdpy")
 theme_type_variation = &"HeaderSmall"
-text = "60 S"
+text = "70 S"
 label_settings = SubResource("LabelSettings_7wsow")
 horizontal_alignment = 1
 vertical_alignment = 1
 uppercase = true
 
 [node name="Timer" type="Timer" parent="Game/CanvasLayer"]
-wait_time = 60.0
+wait_time = 70.0
 one_shot = true

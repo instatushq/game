@@ -1,67 +1,76 @@
-## Rows that march to the side and step down at each edge, faster as fewer are left.
+## Rows that glide from side to side and sink a little at each turn, faster as fewer are left.
 class_name RowsFormation extends Formation
 
-const PATTERN: Array[String] = ["nnnTnnnTnnn", "hnnnnGnnnnh", "nnTnnnnnTnn"]
-const GAP := Vector2(36, 40)
-const DROP_SPEED: float = 120.0
-const STEP := Vector2(10, 12)
-const TILT: float = 0.12
-const QUICKEST_STEP: float = 0.16
-const FULL_ROWS_WAIT: float = 0.5
-const PACES: Array[float] = [1.0, 0.88, 0.76, 0.66]
-const FALL_WAITS: Array[float] = [2.4, 2.0, 1.6, 1.3]
-const FALL_SPEEDS: Array[float] = [125.0, 140.0, 155.0, 170.0]
+const PATTERN: Array[String] = ["nnnTnnnTnnn", "hnnnnGnnnnh", "nnTnnnnnTnn", "nhnnnTnnnhn"]
+const GAP := Vector2(36, 36)
+const ENTRY: float = 175.0
+const ENTRY_TIME: float = 1.4
+const SINK: float = 13.0
+const TURN_TIME: float = 0.7
+const SLOWEST: Array[float] = [22.0, 26.0, 31.0, 36.0]
+const FASTEST: Array[float] = [62.0, 72.0, 84.0, 96.0]
+const SPEED_GAIN: float = 16.0
+const ROCK_LENGTH: float = 10.0
+const ROCK: float = 0.1
+const DROP_WAITS: Array[float] = [1.8, 1.5, 1.3, 1.15]
+const DROP_SPEEDS: Array[float] = [140.0, 150.0, 160.0, 172.0]
 
 signal stepped(step: int)
 
-var direction: int = 1
-var step: int = 0
-var next_step: float = 0.0
-var next_fall: float = 0.0
+var direction: float = 1.0
+var heading: float = 0.0
+var speed: float = 0.0
+var travelled: float = 0.0
+var entered: float = 0.0
 var full_count: int = 0
 
 func build() -> void:
 	title = "Rows"
-	most_time = 15.0
+	most_time = 17.0
 	var longest := PATTERN[0].length()
 	var columns := clampi(int((width - 60.0) / GAP.x), 5, longest)
 	columns -= 1 - columns % 2
 	for i in PATTERN.size():
 		var row := PATTERN[i].substr((longest - columns) / 2, columns)
 		for j in columns:
-			add(Barrel.LETTERS[row[j]], Vector2((j - (columns - 1) / 2.0) * GAP.x, TOP - 130.0 + i * GAP.y))
+			add(Barrel.LETTERS[row[j]], Vector2((j - (columns - 1) / 2.0) * GAP.x, TOP - ENTRY + i * GAP.y))
 	full_count = barrels.size()
-	next_fall = FALL_WAITS[level]
+	speed = SLOWEST[level]
+	next_drop = DROP_WAITS[level]
 
 func move(delta: float, ship: Vector2) -> void:
-	if time < 130.0 / DROP_SPEED:
-		for barrel in barrels:
-			barrel.at.y += DROP_SPEED * delta
-		return
-	_drop_one(delta, ship)
-	next_step -= delta
-	if next_step > 0.0 or barrels.is_empty():
-		return
-	next_step = (QUICKEST_STEP + FULL_ROWS_WAIT * barrels.size() / full_count) * PACES[level]
-	step += 1
-	_march()
-	stepped.emit(step)
-
-## Every now and then the barrel nearest to the ship falls out of the rows.
-func _drop_one(delta: float, ship: Vector2) -> void:
-	next_fall -= delta
-	if next_fall > 0.0 or barrels.is_empty():
-		return
-	next_fall = FALL_WAITS[level]
-	var nearest: Barrel = barrels.reduce(func(best, barrel): return barrel if barrel.at.distance_to(ship) < best.at.distance_to(ship) else best)
-	nearest.let_go(nearest.at.direction_to(ship) * FALL_SPEEDS[level])
-
-func _march() -> void:
-	var edge := width / 2.0 - SIDE
-	var is_at_edge := barrels.any(func(barrel): return absf(barrel.at.x + direction * STEP.x) > edge)
-	if is_at_edge:
-		direction = -direction
-	var way := Vector2(0, STEP.y) if is_at_edge else Vector2(direction * STEP.x, 0)
+	var way := _entry_way() + _glide_way(delta)
+	var rock := sin(travelled / ROCK_LENGTH * PI) * ROCK
 	for barrel in barrels:
 		barrel.at += way
-		barrel.turn = TILT if step % 2 == 0 else -TILT
+		barrel.turn = rock
+	if time > ENTRY_TIME:
+		drop_nearest(delta, ship, DROP_WAITS[level], DROP_SPEEDS[level])
+
+func _entry_way() -> Vector2:
+	var before := entered
+	entered = ENTRY * (1.0 - pow(1.0 - minf(1.0, time / ENTRY_TIME), 2))
+	return Vector2(0, entered - before)
+
+func _glide_way(delta: float) -> Vector2:
+	var wanted := lerpf(FASTEST[level], SLOWEST[level], float(barrels.size()) / full_count)
+	speed = move_toward(speed, wanted, SPEED_GAIN * delta)
+	if _is_near_edge():
+		direction = -direction
+	heading = move_toward(heading, direction, 2.0 * delta / TURN_TIME)
+	var is_turning := heading != direction and time > ENTRY_TIME
+	var sink := 2.0 * SINK / TURN_TIME * (1.0 - absf(heading)) if is_turning else 0.0
+	_count_steps(absf(heading) * speed * delta)
+	return Vector2(heading * speed, sink) * delta
+
+## Leaves room to slow down, so the rows never pass the edge while they turn.
+func _is_near_edge() -> bool:
+	var edge := width / 2.0 - SIDE - speed * TURN_TIME / 4.0
+	return barrels.any(func(barrel): return barrel.at.x * direction > edge)
+
+func _count_steps(way: float) -> void:
+	var before := int(travelled / ROCK_LENGTH)
+	travelled += way
+	var step := int(travelled / ROCK_LENGTH)
+	if step != before:
+		stepped.emit(step)

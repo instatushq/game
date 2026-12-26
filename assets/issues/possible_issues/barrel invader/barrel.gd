@@ -14,6 +14,8 @@ var fuse: float = NO_FUSE
 var is_gone: bool = false
 var is_loose: bool = false
 var speed: Vector2 = Vector2.ZERO
+var top_speed: Vector2 = Vector2.ZERO
+var gain: float = INF
 var spin: float = 0.0
 
 func _init(barrel_kind: Kind, place: Vector2) -> void:
@@ -22,9 +24,10 @@ func _init(barrel_kind: Kind, place: Vector2) -> void:
 	if kind == Kind.HARD:
 		shots_left = HARD_SHOTS
 
-func let_go(new_speed: Vector2) -> void:
+func let_go(new_speed: Vector2, speed_gain: float = INF) -> void:
 	is_loose = true
-	speed = new_speed
+	top_speed = new_speed
+	gain = speed_gain
 	spin = randf_range(-2.0, 2.0)
 
 func light_fuse(time: float) -> void:
