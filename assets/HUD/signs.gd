@@ -8,6 +8,7 @@ const GLOWS := {
 const INTERACT_KEY := preload("res://assets/issues/issue interaction.png")
 const SCREEN_HEIGHT: float = 373.0
 const EDGE: float = 6.0
+const COMPUTER_SIZE := Vector2(1035, 336)
 const TAG_SIZE := Vector2(104, 34)
 const NEAR_TAG_SIZE := Vector2(166, 64)
 const NOTE_LIFE: float = 1.2
@@ -94,7 +95,11 @@ func _zone_place(zone: IssueArea2D) -> Vector2:
 
 func _tag_corner(tip: Vector2, tag_size: Vector2) -> Vector2:
 	var room := Vector2(size.x / unit, SCREEN_HEIGHT) - tag_size - Vector2(EDGE, EDGE + 5.0)
-	return (tip - Vector2(tag_size.x / 2.0, tag_size.y + 5.0)).clamp(Vector2(EDGE, EDGE), room).round()
+	var corner := (tip - Vector2(tag_size.x / 2.0, tag_size.y + 5.0)).clamp(Vector2(EDGE, EDGE), room)
+	var computer := COMPUTER_SIZE / unit
+	if corner.y + tag_size.y > SCREEN_HEIGHT - computer.y:
+		corner.x = clampf(corner.x, minf(computer.x, room.x), room.x)
+	return corner.round()
 
 func _draw_arrow(corner: Vector2, tag_size: Vector2, tip: Vector2, color: Color) -> void:
 	var x := clampf(tip.x, corner.x + 8.0, corner.x + tag_size.x - 8.0)
