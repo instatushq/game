@@ -333,6 +333,8 @@ func _describe_problem(zone: IssueArea2D, _body: Node2D) -> void:
 		return
 	_described_issue = issue
 	var line := "%d seconds, but it pays %d%% power." if issue.seconds >= 45 else "Only %d seconds, for %d%% power."
+	if not issue.has_time_limit:
+		line = "About %d seconds, for %d%% power."
 	_portray_emotion(COMPUTER_EMOTION.DEFAULT, line % [issue.seconds, issue.power], false)
 
 func _update_systems_titles(new_health: float) -> void:

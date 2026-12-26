@@ -1,9 +1,9 @@
 class_name Signs extends Control
 
 const GLOWS := {
-	24: preload("res://assets/issues/possible_issues/shared/sprites/glow_24.png"),
-	46: preload("res://assets/issues/possible_issues/shared/sprites/glow_46.png"),
-	62: preload("res://assets/issues/possible_issues/shared/sprites/glow_62.png"),
+	24: preload("res://assets/HUD/glows/glow_24.png"),
+	46: preload("res://assets/HUD/glows/glow_46.png"),
+	62: preload("res://assets/HUD/glows/glow_62.png"),
 }
 const INTERACT_KEY := preload("res://assets/issues/issue interaction.png")
 const SCREEN_HEIGHT: float = 373.0
@@ -116,7 +116,7 @@ func _draw_tag(issue: Issue, tip: Vector2, is_dim: bool) -> void:
 	ink.panel(corner, tag_size, edge, 0.8 if is_dim else 1.0)
 	_draw_arrow(corner, tag_size, tip, edge)
 	ink.words_centered(issue.title, corner + Vector2(tag_size.x / 2.0, 14), title, 1.5, true)
-	ink.words("%d sec" % issue.seconds, corner + Vector2(8, 27), time)
+	ink.words(issue.time_text(), corner + Vector2(8, 27), time)
 	var power_width := 9.0 + ink.width("+%d%%" % issue.power, 1.5)
 	ink.power(corner + Vector2(tag_size.x - 8.0 - power_width, 27), issue.power, gold)
 
@@ -127,7 +127,7 @@ func _draw_near_tag(issue: Issue, tip: Vector2) -> void:
 	_draw_arrow(corner, tag_size, tip, PixelInk.RED)
 	ink.words(issue.title, corner + Vector2(10, 18), Color.WHITE, 2.0, true)
 	ink.words(issue.how_to, corner + Vector2(10, 34), PixelInk.LIGHT_BLUE)
-	ink.words("%d sec" % issue.seconds, corner + Vector2(10, 52), PixelInk.LIGHT_BLUE)
+	ink.words(issue.time_text(), corner + Vector2(10, 52), PixelInk.LIGHT_BLUE)
 	ink.power(corner + Vector2(62, 52), issue.power)
 	draw_texture_rect(INTERACT_KEY, Rect2((corner + Vector2(tag_size.x - 37, 30)) * unit, Vector2(32, 32) * unit), false)
 

@@ -6,6 +6,7 @@ const RESULT_TIME: float = 1.7
 @export var title: String = ""
 @export var how_to: String = ""
 @export var seconds: int = 45
+@export var has_time_limit: bool = true
 @export_range(0, 100) var power: int = 25
 @export var shows_power_notes: bool = false
 @export var track: String = ""
@@ -168,6 +169,9 @@ func take_power(amount: int) -> void:
 
 func screen_place(item: CanvasItem, at: Vector2 = Vector2.ZERO) -> Vector2:
 	return item.get_global_transform_with_canvas() * at * Signs.SCREEN_HEIGHT / get_viewport_rect().size.y
+
+func time_text() -> String:
+	return "%d sec" % seconds if has_time_limit else "~%d sec" % seconds
 
 static func count_of(amount: int, one: String, many: String = one + "s") -> String:
 	return "%d %s" % [amount, one if amount == 1 else many]

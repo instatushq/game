@@ -235,6 +235,7 @@ script = ExtResource("1_rsvye")
 title = "Star reactor"
 how_to = "Repeat the pattern"
 seconds = 20
+has_time_limit = false
 power = 15
 shows_power_notes = true
 track = "star-reactor"

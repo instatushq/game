@@ -22,9 +22,9 @@ const HERO_FLAT := {
 	"up": preload("res://assets/issues/possible_issues/shared/sprites/astronaut_up_flat.png"),
 }
 const GLOWS := {
-	24: preload("res://assets/issues/possible_issues/shared/sprites/glow_24.png"),
-	46: preload("res://assets/issues/possible_issues/shared/sprites/glow_46.png"),
-	62: preload("res://assets/issues/possible_issues/shared/sprites/glow_62.png"),
+	24: preload("res://assets/HUD/glows/glow_24.png"),
+	46: preload("res://assets/HUD/glows/glow_46.png"),
+	62: preload("res://assets/HUD/glows/glow_62.png"),
 	90: preload("res://assets/issues/possible_issues/shared/sprites/glow_90.png"),
 	130: preload("res://assets/issues/possible_issues/shared/sprites/glow_130.png"),
 }

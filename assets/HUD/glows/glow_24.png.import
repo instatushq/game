@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b5whhcilqst1q"
-path="res://.godot/imported/glow_62.png-9cd583065b573c3f5ba6e51014963ffd.ctex"
+uid="uid://cb4yfu46p61x"
+path="res://.godot/imported/glow_24.png-a80ac8b0e7804590ff5728ba11bd72fc.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/issues/possible_issues/shared/sprites/glow_62.png"
-dest_files=["res://.godot/imported/glow_62.png-9cd583065b573c3f5ba6e51014963ffd.ctex"]
+source_file="res://assets/HUD/glows/glow_24.png"
+dest_files=["res://.godot/imported/glow_24.png-a80ac8b0e7804590ff5728ba11bd72fc.ctex"]
 
 [params]
 

@@ -86,7 +86,7 @@ func _bend_music(delta: float) -> void:
 	var slowing := holding and phase == Phase.PLAYING
 	if not slowing and music_slow == 0.0:
 		return
-	if music_slow == 0.0:
+	if music_slow == 0.0 or _is_song_replaced():
 		_pick_song()
 	music_slow = move_toward(music_slow, 1.0 if slowing else 0.0, delta / (0.32 if slowing else 0.24))
 	if music_slow == 0.0:
@@ -97,12 +97,14 @@ func _bend_music(delta: float) -> void:
 	var amount := smoothstep(0.0, 1.0, music_slow)
 	var wobble := sin(clock * TAU * 1.7) * 0.014 * amount
 	_song.pitch_scale = lerpf(1.0, SLOW_MUSIC_PITCH, amount) + wobble
-	if _slow_music.playing and not _is_song_replaced():
+	if _slow_music.playing:
 		_song.volume_db = linear_to_db(lerpf(1.0, QUIET_MUSIC, amount))
 	_slow_music.pitch_scale = _song.pitch_scale
 	_slow_music.volume_db = linear_to_db(maxf(amount, 0.001))
 
 func _pick_song() -> void:
+	_song.pitch_scale = 1.0
+	_slow_music.stop()
 	var has_own_song := game_track.playing
 	_song = game_track if has_own_song else Music
 	_slow_music.stream = game_track.find(SLOW_TRACK) if has_own_song else SLOW_MUSIC
@@ -111,8 +113,6 @@ func _is_song_replaced() -> bool:
 	return _song == Music and game_track.playing
 
 func _restore_music() -> void:
-	if music_slow == 0.0 and not _slow_music.playing:
-		return
 	music_slow = 0.0
 	_slow_music.stop()
 	_song.pitch_scale = 1.0

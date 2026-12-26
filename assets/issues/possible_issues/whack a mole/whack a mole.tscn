@@ -396,6 +396,7 @@ script = ExtResource("1_8boil")
 title = "Whack a mole"
 how_to = "Hit them as they pop up"
 seconds = 20
+has_time_limit = false
 power = 15
 shows_power_notes = true
 track = "whack-a-mole"
