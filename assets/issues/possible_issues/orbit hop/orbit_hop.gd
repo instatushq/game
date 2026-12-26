@@ -34,7 +34,7 @@ func setup() -> void:
 	_add_ahead()
 
 func _add_planet(at: Vector2, radius: float, red: bool) -> void:
-	planets.append({"at": at, "r": radius, "red": red, "stood": 0.0, "visited": false, "gone": false, "seed": randf()})
+	planets.append({"at": at, "r": radius, "red": red, "stood": 0.0, "visited": false, "gone": false, "seed": randf(), "plates": null})
 
 func _add_ahead() -> void:
 	while _furthest() < hero_at.x + size.x * 1.2:
@@ -251,17 +251,23 @@ func _paint_planet(planet: Dictionary) -> void:
 	var light := TEAL if planet.visited else EDGE
 	if planet.red:
 		light = RED
-	glow(planet.at, 62 if planet.r > 26 else 46, light, 0.45)
-	_canvas.draw_circle(at, planet.r, Color("5a1023") if planet.red else Color("0a2b6e"))
-	_canvas.draw_circle(at + Vector2(-0.14, -0.14) * planet.r, planet.r * 0.82, Color("a02a3a") if planet.red else Color("1a57ad"))
+	var reach := 62 if planet.r > 26 else 46
+	glow(planet.at, reach, light, 0.45)
+	if cracked > 0.0:
+		if planet.plates == null:
+			planet.plates = PlanetPlates.new(planet.seed)
+		glow(planet.at, reach, LIGHT_TEAL, cracked * (0.42 + 0.08 * sin(clock * 9.0)))
+		planet.plates.paint(_canvas, at, planet.r, cracked, light)
+	else:
+		_paint_whole(at, planet.r, light, planet.red)
 	for i in 4:
 		var spot: Vector2 = Vector2.from_angle(planet.seed * TAU + i * 1.9) * planet.r * (0.25 + 0.13 * i)
 		_canvas.draw_circle(at + spot, planet.r * (0.09 + 0.03 * (i % 3)), Color(0, 0, 0, 0.22))
-	_canvas.draw_arc(at, planet.r, 0, TAU, 48, light, 2.0)
-	for i in int(cracked * 7.0):
-		var way: float = planet.seed * 9.0 + i * 2.4
-		var middle: Vector2 = at + Vector2.from_angle(way + 0.25) * planet.r * 0.5
-		_canvas.draw_polyline([at + Vector2.from_angle(way) * planet.r, middle, at + Vector2.from_angle(way + 0.7) * planet.r * 0.15], GOLD, 2.0)
+
+func _paint_whole(at: Vector2, radius: float, light: Color, is_red: bool) -> void:
+	_canvas.draw_circle(at, radius, Color("5a1023") if is_red else PlanetPlates.DARK)
+	_canvas.draw_circle(at + PlanetPlates.LIT_AT * radius, radius * PlanetPlates.LIT_SIZE, Color("a02a3a") if is_red else PlanetPlates.LIT)
+	_canvas.draw_arc(at, radius, 0, TAU, 48, light, 2.0)
 
 func _paint_way() -> void:
 	var at := hero_at
@@ -279,7 +285,7 @@ func _paint_way() -> void:
 	last = was
 
 func _paint_hero() -> void:
-	var left := run < -20.0 if not on.is_empty() else false
+	var left := not on.is_empty() and run < -20.0
 	for i in range(trail.size() - 1, 0, -2):
 		if on.is_empty():
 			hero_shadow("mid", 5, trail[i], turn, left, Color(TEAL, 0.22 - 0.02 * i))
