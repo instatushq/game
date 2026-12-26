@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3 uid="uid://ch6bjky2l6cqq"]
+[gd_scene load_steps=3 format=3 uid="uid://ch6bjky2l6cqq"]
 
 [ext_resource type="Script" path="res://assets/later/late_stream.gd" id="late_stream"]
+[ext_resource type="Script" path="res://assets/audio/game_track.gd" id="game_track"]
 
 [node name="Music" type="AudioStreamPlayer"]
 bus = &"Music"
@@ -8,3 +9,7 @@ bus = &"Music"
 [node name="LateStream" type="Node" parent="."]
 script = ExtResource("late_stream")
 path = "res://assets/audio/background/music.ogg"
+
+[node name="GameTrack" type="AudioStreamPlayer" parent="."]
+bus = &"Music"
+script = ExtResource("game_track")

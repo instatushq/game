@@ -20,5 +20,8 @@ func step_randomizer(index: int) -> void:
             _weights[i] += weight_increase_amount
 
 
-func get_random_index() -> int:
-    return rng.rand_weighted(_weights)
+func get_random_index(left_out: Array[int] = []) -> int:
+    var weights := _weights.duplicate()
+    for index in left_out:
+        weights[index] = 0.0
+    return rng.rand_weighted(weights)

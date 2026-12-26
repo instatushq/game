@@ -1,5 +1,6 @@
 [gd_scene load_steps=118 format=3 uid="uid://cqcmv5b3uo3sc"]
 
+[ext_resource type="Script" path="res://assets/HUD/signs.gd" id="signs_script"]
 [ext_resource type="Script" uid="uid://dk8cgmg1qnahw" path="res://assets/HUD/hud.gd" id="1_lbn2g"]
 [ext_resource type="FontFile" uid="uid://bxyhcqr4at0jk" path="res://fonts/munro-small.ttf" id="3_y0j1j"]
 [ext_resource type="Script" path="res://assets/HUD/animated texture rect.gd" id="4_jggq7"]
@@ -61,17 +62,17 @@ animations = [{
 line_spacing = -8.0
 font = ExtResource("3_y0j1j")
 font_size = 40
-font_color = Color(0.435294, 0.72549, 0.94902, 1)
+font_color = Color(0.211765, 0.709804, 0.960784, 1)
 outline_size = 4
-outline_color = Color(0.0117647, 0.32549, 0.603922, 1)
+outline_color = Color(0.0352941, 0.117647, 0.301961, 1)
 
 [sub_resource type="LabelSettings" id="LabelSettings_s042t"]
 line_spacing = 0.0
 font = ExtResource("8_x0bbd")
 font_size = 45
-font_color = Color(0.447059, 0.737255, 0.94902, 1)
+font_color = Color(0.211765, 0.709804, 0.960784, 1)
 outline_size = 6
-outline_color = Color(0.0117647, 0.32549, 0.603922, 1)
+outline_color = Color(0.0352941, 0.117647, 0.301961, 1)
 
 [sub_resource type="Animation" id="Animation_13aas"]
 resource_name = "FORWARD"
@@ -114,17 +115,17 @@ _data = {
 line_spacing = 0.0
 font = ExtResource("8_x0bbd")
 font_size = 53
-font_color = Color(0.447059, 0.737255, 0.94902, 1)
+font_color = Color(0.211765, 0.709804, 0.960784, 1)
 outline_size = 5
-outline_color = Color(0.0117647, 0.32549, 0.603922, 1)
+outline_color = Color(0.0352941, 0.117647, 0.301961, 1)
 
 [sub_resource type="LabelSettings" id="LabelSettings_hhnhh"]
 line_spacing = 0.0
 font = ExtResource("8_x0bbd")
 font_size = 50
-font_color = Color(0.447059, 0.737255, 0.94902, 1)
+font_color = Color(0.211765, 0.709804, 0.960784, 1)
 outline_size = 5
-outline_color = Color(0.0117647, 0.32549, 0.603922, 1)
+outline_color = Color(0.0352941, 0.117647, 0.301961, 1)
 
 [sub_resource type="AtlasTexture" id="AtlasTexture_aoaac"]
 atlas = ExtResource("8_j06ix")
@@ -469,8 +470,8 @@ animations = [{
 
 [sub_resource type="Theme" id="Theme_s042t"]
 default_font_size = 32
-RichTextLabel/colors/default_color = Color(0.435294, 0.72549, 0.94902, 1)
-RichTextLabel/colors/font_outline_color = Color(0.0117647, 0.32549, 0.603922, 1)
+RichTextLabel/colors/default_color = Color(0.211765, 0.709804, 0.960784, 1)
+RichTextLabel/colors/font_outline_color = Color(0.0352941, 0.117647, 0.301961, 1)
 RichTextLabel/constants/outline_size = 4
 RichTextLabel/font_sizes/normal_font_size = 28
 RichTextLabel/fonts/normal_font = ExtResource("3_y0j1j")
@@ -479,24 +480,24 @@ RichTextLabel/fonts/normal_font = ExtResource("3_y0j1j")
 line_spacing = 0.0
 font = ExtResource("3_y0j1j")
 font_size = 26
-font_color = Color(0.223529, 0.611765, 0.701961, 1)
+font_color = Color(0.14902, 0.517647, 0.807843, 1)
 outline_size = 4
-outline_color = Color(0.0117647, 0.32549, 0.603922, 1)
+outline_color = Color(0.0352941, 0.117647, 0.301961, 1)
 
 [sub_resource type="LabelSettings" id="LabelSettings_3sx18"]
 line_spacing = 0.0
 font = ExtResource("3_y0j1j")
 font_size = 30
-font_color = Color(0.223529, 0.611765, 0.701961, 1)
+font_color = Color(0.14902, 0.517647, 0.807843, 1)
 outline_size = 4
-outline_color = Color(0.0117647, 0.32549, 0.603922, 1)
+outline_color = Color(0.0352941, 0.117647, 0.301961, 1)
 
 [sub_resource type="LabelSettings" id="LabelSettings_5hymx"]
 line_spacing = 0.0
 font = ExtResource("3_y0j1j")
 font_size = 36
-font_color = Color(0.427451, 0.439216, 0.639216, 1)
-outline_color = Color(0.0117647, 0.32549, 0.603922, 1)
+font_color = Color(0.384314, 0.427451, 0.513725, 1)
+outline_color = Color(0.0352941, 0.117647, 0.301961, 1)
 
 [sub_resource type="Curve" id="Curve_aoaac"]
 _data = [Vector2(0, 0.0166485), 0.0, 0.0, 0, 0, Vector2(0.470086, 0.936482), 1.25826, 1.25826, 0, 0, Vector2(0.702991, 0.95295), 0.0, 0.0, 0, 0, Vector2(1, 0), -4.65171, 0.0, 0, 0]
@@ -647,8 +648,8 @@ shader_parameter/colorOffsetIntensity = 0.1
 
 [sub_resource type="Theme" id="Theme_hhnhh"]
 default_font_size = 32
-RichTextLabel/colors/default_color = Color(0.435294, 0.72549, 0.94902, 1)
-RichTextLabel/colors/font_outline_color = Color(0.0117647, 0.32549, 0.603922, 1)
+RichTextLabel/colors/default_color = Color(0.211765, 0.709804, 0.960784, 1)
+RichTextLabel/colors/font_outline_color = Color(0.0352941, 0.117647, 0.301961, 1)
 RichTextLabel/constants/outline_size = 4
 RichTextLabel/font_sizes/normal_font_size = 28
 RichTextLabel/fonts/normal_font = ExtResource("3_y0j1j")
@@ -921,6 +922,16 @@ script = ExtResource("1_lbn2g")
 score_for_complete_bar = 1000
 xp_score_color_flash = Color(0.627883, 0.866017, 0.998356, 1)
 mouse_controls = SubResource("SpriteFrames_mouse")
+
+[node name="Signs" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("signs_script")
 
 [node name="HUDUI" type="TextureRect" parent="."]
 anchors_preset = 2
@@ -1259,7 +1270,7 @@ grow_horizontal = 2
 grow_vertical = 2
 pivot_offset = Vector2(117, 2.5)
 mouse_filter = 2
-color = Color(0.427451, 0.439216, 0.639216, 1)
+color = Color(0.384314, 0.427451, 0.513725, 1)
 
 [node name="HPIncrease" type="TextureRect" parent="HUDUI"]
 modulate = Color(1, 1, 1, 0)

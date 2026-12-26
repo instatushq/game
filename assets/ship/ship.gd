@@ -1,5 +1,7 @@
 class_name Ship extends Node2D
 
+const GUN_SIDES := [[0.0], [-24.0, 24.0], [-33.0, 0.0, 33.0]]
+
 @export var movement_speed: float = 10
 @export var bottom_camera_movement_margin: float = 700.0
 var side_movement_padding: float = 48.0
@@ -33,27 +35,25 @@ var y_position_synced: bool = false
 var global_input_axis: Vector2 = Vector2.ZERO
 
 @export var game_camera: Camera2D
-
-signal on_contact_explosion(body: Node2D, explosion_type: BarrelBody.EXPLOSION_TYPE, intensity: ExplosionNuke.ExplosionIntensity)
+@export var shots: Node2D
 
 func _ready():
-	rb.on_barrel_impact.connect(_on_barrel_impact)
 	game_manager.game_started.connect(_on_issue_opened)
-	on_contact_explosion.connect(_on_contact_explosion)
 	_adapt_difficulty()
 
 func _adapt_difficulty() -> void:
 	if difficulty_manager.current_difficulty == DifficultyOrganizer.DIFFICULTY.HARD or difficulty_manager.current_difficulty == DifficultyOrganizer.DIFFICULTY.INSANE:
-		damage_cooldown_seconds = 0.3
+		damage_cooldown_seconds = 0.8
 	elif difficulty_manager.current_difficulty == DifficultyOrganizer.DIFFICULTY.EASY or difficulty_manager.current_difficulty == DifficultyOrganizer.DIFFICULTY.MEDIUM:
 		damage_cooldown_seconds = 1.5
 
-func _on_contact_explosion(body: Node2D, _explosion_type: BarrelBody.EXPLOSION_TYPE, _intensity: ExplosionNuke.ExplosionIntensity) -> void:
-	if not (body is ExplosionNuke or body is ExplosionTNT): return
-	if is_invincible: return
-	if game_manager.parent_issue.game_manager != null:
-		game_manager.parent_issue.game_manager.ship_health.decrease_health(difficulty_manager.process_difficulty_number_increment(3))
+func take_hit() -> bool:
+	if is_invincible or not game_manager.is_playing: return false
+	game_manager.take_hit(difficulty_manager.process_difficulty_number_increment(3), game_manager.parent_issue.screen_place(rb))
+	_protect()
+	return true
 
+func _protect() -> void:
 	is_invincible = true
 	hit_animation_player.play("Took Damage")
 	await get_tree().create_timer(damage_cooldown_seconds).timeout
@@ -65,18 +65,6 @@ func _on_issue_opened() -> void:
 	var camera_position = game_camera.global_position
 	var mouse_position_relative_to_camera = global_mouse_position - camera_position
 	ship_position = mouse_position_relative_to_camera
-
-func _on_barrel_impact(_barrel: BarrelBody) -> void:
-	if is_invincible: return
-		
-	if game_manager.parent_issue.game_manager != null:
-		game_manager.parent_issue.game_manager.ship_health.decrease_health(difficulty_manager.process_difficulty_number_increment(3))
-
-	is_invincible = true
-	hit_animation_player.play("Took Damage")
-	await get_tree().create_timer(damage_cooldown_seconds).timeout
-	hit_animation_player.play("normal")
-	is_invincible = false
 
 func _process(delta: float) -> void:
 	# ship_sprite.material.set_shader_parameter("base_modulate", ship_sprite.modulate)
@@ -130,17 +118,21 @@ func toggle_control(new_can_control: bool) -> void:
 	can_control = new_can_control
 	rb.freeze = not new_can_control
 
-func create_pew(cannon: Node2D) -> void:
+func create_pew(cannon: Node2D, side: float = 0.0) -> void:
 	var pew: Pew = pew_scene.instantiate()
-	game_manager.add_child(pew)
-	pew.global_position = cannon.global_position
+	shots.add_child(pew)
+	pew.global_position = cannon.global_position + Vector2(side, 0)
 	pew.linear_velocity = Vector2.UP * pew.speed
 	cannon_fire.play()
 
 func _fire_cannons() -> void:
 	sprites_animation_player.play("shoot")
 	if cannon_one_active:
-		create_pew(cannon_1)
+		_fire_guns()
+
+func _fire_guns() -> void:
+	for side in GUN_SIDES[game_manager.guns - 1]:
+		create_pew(cannon_1, side)
 
 func _handle_ship_tilt(input_axis: Vector2) -> void:
 	if input_axis.x > 0:

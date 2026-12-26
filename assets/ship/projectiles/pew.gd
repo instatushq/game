@@ -4,6 +4,7 @@ class_name Pew
 
 @export var movement_direction: Vector2 = Vector2.ZERO
 @export var speed: int = 1000
+var is_spent: bool = false
 @onready var sprite = $Sprite2D
 @onready var particle_impact_effect = $CPUParticles2D
 @onready var collision_shape_2d = $CollisionShape2D
@@ -18,9 +19,10 @@ func _process(_delta: float) -> void:
 
 func _on_body_entered(body: Node2D) -> void:
 	if body is ShipImpacter:
-		_on_impact()
+		land()
 
-func _on_impact() -> void:
+func land() -> void:
+	is_spent = true
 	sprite.visible = false
 	linear_velocity = Vector2.ZERO
 	particle_impact_effect.emitting = true

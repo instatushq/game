@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://dyecbbxe2qs73"
+path="res://.godot/imported/pop.wav-f045730e68f4cd926a51bc27bbd717c7.sample"
+
+[deps]
+
+source_file="res://assets/issues/possible_issues/whack a mole/pop.wav"
+dest_files=["res://.godot/imported/pop.wav-f045730e68f4cd926a51bc27bbd717c7.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

@@ -4,11 +4,16 @@ const YELLOW_BARREL := preload("res://assets/issues/possible_issues/barrel invad
 const DASH_SPEED: float = 1300.0
 const DASH_MIN: float = 60.0
 const DASH_MAX: float = 250.0
-const SLOW: float = 0.16
+const SLOW: float = 0.2
+const LONG_AIM_SPEED: float = 0.65
+const LONG_AIM := Vector2(0.6, 1.8)
+const CHARGE_SPEED: float = 0.45
+const ROCK_CHARGE: float = 0.34
 const BLAST: float = 90.0
 const LANE: float = 19.0
-const SLOW_MUSIC := preload("res://assets/audio/background/music_slow.ogg")
-const SLOW_MUSIC_PITCH: float = 0.72
+const SLOW_MUSIC_PITCH: float = 0.93
+
+const LONG_DASH: int = 6
 
 @export var rock_power: int = 1
 
@@ -26,14 +31,11 @@ var next_rock: float = 0.0
 var next_fire: float = 3.0
 var next_bomb: float = 6.0
 var run: int = 0
+var smashed: int = 0
+var aimed_for: float = 0.0
 var music_slow: float = 0.0
-var _slow_music := AudioStreamPlayer.new()
 
-func _ready() -> void:
-	super()
-	_slow_music.stream = SLOW_MUSIC
-	_slow_music.bus = &"Music"
-	add_child(_slow_music)
+@onready var game_track: GameTrack = Music.get_node("GameTrack")
 
 func _process(delta: float) -> void:
 	super(delta)
@@ -47,7 +49,6 @@ func _exit_tree() -> void:
 	_restore_music()
 
 func setup() -> void:
-	AudioServer.register_stream_as_sample(SLOW_MUSIC)
 	hero_at = Vector2(size.x * 0.46, 196)
 	charge = 3.0
 	for i in 10:
@@ -67,6 +68,7 @@ func on_release() -> void:
 		sound("empty", 1.0, -8.0)
 		return
 	charge -= 1.0
+	aimed_for = 0.0
 	dash_to = _dash_end()
 	facing_left = dash_to.x < hero_at.x
 	dashing = true
@@ -74,30 +76,24 @@ func on_release() -> void:
 	trail.append({"from": hero_at, "to": hero_at, "age": 0.0})
 	sound("launch", 1.2, -4.0)
 
+## Slow motion wears off when aiming takes long.
+func _focus() -> float:
+	return 1.0 - smoothstep(LONG_AIM.x, LONG_AIM.y, aimed_for)
+
 func _bend_music(delta: float) -> void:
 	var slowing := holding and phase == Phase.PLAYING
 	if not slowing and music_slow == 0.0:
 		return
-	music_slow = move_toward(music_slow, 1.0 if slowing else 0.0, delta / (0.32 if slowing else 0.24))
-	if music_slow == 0.0:
-		_restore_music()
-		return
-	if Music.playing and not _slow_music.playing:
-		_slow_music.play(Music.get_playback_position())
-	var amount := smoothstep(0.0, 1.0, music_slow)
-	var wobble := sin(clock * TAU * 1.7) * 0.014 * amount
-	Music.pitch_scale = lerpf(1.0, SLOW_MUSIC_PITCH, amount) + wobble
-	Music.volume_db = linear_to_db(lerpf(1.0, 0.18, amount))
-	_slow_music.pitch_scale = Music.pitch_scale
-	_slow_music.volume_db = linear_to_db(maxf(amount, 0.001))
+	music_slow = move_toward(music_slow, _focus() if slowing else 0.0, delta / (0.45 if slowing else 0.4))
+	_set_music_pitch(lerpf(1.0, SLOW_MUSIC_PITCH, smoothstep(0.0, 1.0, music_slow)))
 
 func _restore_music() -> void:
-	if music_slow == 0.0 and not _slow_music.playing:
-		return
 	music_slow = 0.0
-	_slow_music.stop()
-	Music.pitch_scale = 1.0
-	Music.volume_db = 0.0
+	_set_music_pitch(1.0)
+
+func _set_music_pitch(pitch: float) -> void:
+	Music.pitch_scale = pitch
+	game_track.pitch_scale = pitch
 
 func _dash_end() -> Vector2:
 	var way := pointer - hero_at
@@ -110,10 +106,15 @@ func _inside(at: Vector2, edge: float) -> Vector2:
 	return at.clamp(Vector2(edge, edge + 14), size - Vector2(edge, edge + 14))
 
 func play(real_delta: float) -> void:
-	var delta := real_delta * (SLOW if holding else 1.0)
+	var delta := real_delta
+	if holding:
+		aimed_for += real_delta
+		delta *= lerpf(LONG_AIM_SPEED, SLOW, _focus())
+	else:
+		aimed_for = maxf(0.0, aimed_for - real_delta)
 	if holding and absf(pointer.x - hero_at.x) > 6.0:
 		facing_left = pointer.x < hero_at.x
-	charge = minf(3.0, charge + delta * 0.8)
+	charge = minf(3.0, charge + delta * CHARGE_SPEED)
 	for streak in trail:
 		streak.age += real_delta
 	trail = trail.filter(func(streak): return streak.age < 0.35)
@@ -132,7 +133,7 @@ func _dash(delta: float) -> void:
 	for rock_hit in rocks:
 		if not rock_hit.gone and _near_path(rock_hit.at, from, hero_at) < 34.0:
 			_break(rock_hit)
-			charge = minf(3.0, charge + 1.0)
+			charge = minf(3.0, charge + ROCK_CHARGE)
 			reward(rock_power, rock_hit.at)
 			shake = maxf(shake, 0.25)
 	for bomb in bombs:
@@ -155,6 +156,9 @@ func _near_path(at: Vector2, from: Vector2, to: Vector2) -> float:
 func _break(target: Dictionary) -> void:
 	target.gone = true
 	run += 1
+	smashed += 1
+	if run == LONG_DASH:
+		bonus(LONG_DASH, "%d in one dash" % LONG_DASH, hero_at)
 	rock_pieces(target.at)
 	sound("smash", 0.9 + minf(run, 8) * 0.08, -3.0)
 
@@ -165,8 +169,8 @@ func _run_blasts(delta: float) -> void:
 			continue
 		blast.done = true
 		explosion(blast.at, NUKE_EXPLOSION, 2.0)
-		ring(blast.at, BLAST, Color("ffe27a"), 3.0)
-		sparks(blast.at, 60, [Color("ffe27a"), Color("ff8a3f"), Color.WHITE], 90)
+		ring(blast.at, BLAST, Color("ffe2a0"), 3.0)
+		sparks(blast.at, 60, [Color("ffe2a0"), Color("ff4d4f"), Color.WHITE], 90)
 		sound("blast", 1.0, -4.0)
 		shake = 0.8
 		var broken := 0
@@ -202,9 +206,10 @@ func _add_more(delta: float) -> void:
 		for i in randi_range(2, 3):
 			_add_rock(at + Vector2(randf_range(-44, 44), randf_range(-44, 44)))
 	if next_fire <= 0.0:
-		var pace: float = by_level([1.8, 1.6, 1.15, 0.85])
+		var pace: float = by_level([1.1, 1.05, 0.95, 1.5])
 		next_fire = lerpf(pace, pace * 0.6, played / duration)
-		_add_fire()
+		var most: int = by_level([2, 2, 2, 3])
+		_add_fires(most if played > duration * 0.4 else most - 1)
 	if next_bomb <= 0.0 and bombs.size() < 2:
 		next_bomb = randf_range(6.0, 9.0)
 		bombs.append({"at": _outside(), "to": _inside(Vector2(randf() * size.x, randf() * size.y), 70.0), "gone": false})
@@ -225,11 +230,14 @@ func _add_rock(at: Vector2) -> void:
 		"gone": false,
 	})
 
-func _add_fire() -> void:
-	var at := _outside()
-	var way := (hero_at + Vector2(randf_range(-40, 40), randf_range(-40, 40)) - at).normalized()
-	var pace: float = by_level([130, 140, 165, 190])
-	fires.append({"at": at, "speed": way * randf_range(0.85, 1.15) * pace, "seed": randf(), "gone": false})
+func _add_fires(count: int) -> void:
+	var from := _outside()
+	var way := (hero_at + Vector2(randf_range(-40, 40), randf_range(-40, 40)) - from).normalized()
+	var pace: float = by_level([150, 165, 185, 210]) * randf_range(0.85, 1.15)
+	for i in count:
+		var place := i - (count - 1) / 2.0
+		var at := from + way.orthogonal() * place * 46.0 - way * absf(place) * 34.0
+		fires.append({"at": at, "speed": way * pace, "seed": randf(), "gone": false})
 
 func _move_rocks(delta: float) -> void:
 	for moving in rocks:
@@ -252,7 +260,7 @@ func _move_fires(delta: float) -> void:
 			was_hit = true
 			sparks(moving.at, 40, FLAME, 54)
 	if was_hit:
-		mistake(hero_at)
+		mistake(hero_at, 1.1)
 		for moving in fires:
 			if moving.at.distance_to(hero_at) < 124.0:
 				moving.gone = true
@@ -266,21 +274,28 @@ func on_finish() -> void:
 func on_good_finish() -> void:
 	celebrate(hero_at)
 
+func result_words() -> String:
+	return score_words(Issue.count_of(smashed, "rock"), "hit")
+
+func result_place() -> Vector2:
+	return below_hero(hero_at)
+
 func paint() -> void:
 	if holding and phase == Phase.PLAYING:
-		_canvas.draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.157, 0.55, 0.16))
+		_canvas.draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.157, 0.55, 0.16 * _focus()))
 		_paint_lane()
 	for streak in trail:
 		_paint_streak(streak)
 	for shown in rocks:
 		rock(shown.kind, shown.at, shown.turn)
 	for bomb in bombs:
-		glow(bomb.at, 46, Color("ffd23f"), 0.36 + sin(clock * 8.0) * 0.1)
+		glow(bomb.at, 46, Color("ffb547"), 0.36 + sin(clock * 8.0) * 0.1)
 		sprite(YELLOW_BARREL, Rect2(0, 0, 34, 40), bomb.at)
 	for shown in fires:
 		fire(shown.at, shown.speed.angle(), shown.seed)
 	if holding and phase == Phase.PLAYING:
-		corners(_dash_end(), Vector2(20, 20), LIGHT_TEAL if charge >= 1.0 else Color("ff5a68"))
+		corners(_dash_end(), Vector2(20, 20), LIGHT_TEAL if charge >= 1.0 else Color("ff4d4f"))
+	paint_bonus(hero_at)
 	_paint_hero()
 	paint_effects()
 	if phase == Phase.READY:
@@ -289,8 +304,8 @@ func paint() -> void:
 func _paint_lane() -> void:
 	var to := _dash_end()
 	var ready := charge >= 1.0
-	var color := LIGHT_TEAL if ready else Color("ff5a68")
-	var fill := Color("50ffe1") if ready else Color("ff3b4e")
+	var color := LIGHT_TEAL if ready else Color("ff4d4f")
+	var fill := Color("25e9b4") if ready else Color("ff4d4f")
 	var side := (to - hero_at).normalized().orthogonal() * LANE
 	_canvas.draw_polygon([hero_at + side, to + side, to - side, hero_at - side], [Color(fill, 0.42), Color(fill, 0.1), Color(fill, 0.1), Color(fill, 0.42)])
 	_canvas.draw_line(hero_at + side, to + side, color, 2.0)
@@ -301,7 +316,7 @@ func _paint_lane() -> void:
 
 func _paint_streak(streak: Dictionary) -> void:
 	var fade: float = 1.0 - streak.age / 0.35
-	for band in [[34.0, Color("1a8f94"), 0.2], [22.0, TEAL, 0.32], [10.0, LIGHT_TEAL, 0.6], [3.0, Color.WHITE, 1.0]]:
+	for band in [[34.0, Color("007a68"), 0.2], [22.0, TEAL, 0.32], [10.0, LIGHT_TEAL, 0.6], [3.0, Color.WHITE, 1.0]]:
 		var side: Vector2 = (streak.to - streak.from).normalized().orthogonal() * band[0] / 2.0
 		if side == Vector2.ZERO:
 			continue
@@ -313,7 +328,6 @@ func _paint_hero() -> void:
 	if celebrating():
 		glow(hero_at, 90, TEAL, 0.45)
 		hero("up", 4, hero_at)
-		finished_message(hero_at)
 		return
 	var pose := "idle"
 	var frame := int(clock * 6.0) % 7
@@ -329,7 +343,7 @@ func _paint_hero() -> void:
 		var back := (hero_at - dash_to).normalized()
 		for i in range(5, 0, -1):
 			hero_shadow(pose, frame, hero_at + back * i * 14.0, tilt, facing_left, Color(LIGHT_TEAL, 0.35 - 0.05 * i))
-	glow(hero_at, 62 if dashing else 46, Color("ff3b4e") if hurt_for > 0.0 else TEAL, 0.35)
+	glow(hero_at, 62 if dashing else 46, Color("ff4d4f") if hurt_for > 0.0 else TEAL, 0.35)
 	hero(pose, frame, hero_at, tilt, facing_left)
 	_paint_charge(hero_at + Vector2(0, 54))
 	if safe_for > 0.2:
@@ -338,8 +352,8 @@ func _paint_hero() -> void:
 func _paint_charge(at: Vector2) -> void:
 	for i in 3:
 		var left := (at + Vector2(-15 + i * 10, 0)).round()
-		_canvas.draw_rect(Rect2(left, Vector2(8, 5)), Color("0b1c52"))
-		_canvas.draw_rect(Rect2(left + Vector2.ONE, Vector2(6, 3)), Color("27407c"))
+		_canvas.draw_rect(Rect2(left, Vector2(8, 5)), Color("070918"))
+		_canvas.draw_rect(Rect2(left + Vector2.ONE, Vector2(6, 3)), Color("091e4d"))
 		var full := clampf(charge - i, 0.0, 1.0)
 		if full > 0.0:
 			_canvas.draw_rect(Rect2(left + Vector2.ONE, Vector2(roundf(6.0 * full), 3)), LIGHT_TEAL)

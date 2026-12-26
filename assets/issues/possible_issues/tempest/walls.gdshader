@@ -3,11 +3,13 @@ shader_type canvas_item;
 #include "res://assets/issues/possible_issues/tempest/dots.gdshaderinc"
 
 const float LANES = 16.0;
-const vec3 COLORS[15] = {
-	vec3(0.93, 0.16, 0.13), vec3(1.0, 0.42, 0.1), vec3(1.0, 0.7, 0.2), vec3(0.98, 0.87, 0.62), vec3(0.2, 0.42, 0.95),
-	vec3(0.17, 0.3, 0.95), vec3(0.15, 0.75, 0.95), vec3(0.5, 0.24, 0.93), vec3(0.88, 0.24, 0.75), vec3(0.55, 0.82, 1.0),
-	vec3(1.0, 0.2, 0.48), vec3(1.0, 0.76, 0.2), vec3(0.22, 0.88, 0.6), vec3(0.28, 0.42, 1.0), vec3(1.0, 0.5, 0.8)
-};
+const int LEVELS = 5;
+const int KINDS[15] = int[15](2, 2, 0, 1, 0, 0, 3, 0, 2, 1, 2, 3, 1, 0, 2);
+const vec3 RAMPS[20] = vec3[20](
+	vec3(9.0, 15.0, 51.0), vec3(9.0, 30.0, 77.0), vec3(10.0, 76.0, 160.0), vec3(38.0, 132.0, 206.0), vec3(54.0, 181.0, 245.0),
+	vec3(7.0, 9.0, 24.0), vec3(18.0, 20.0, 28.0), vec3(57.0, 76.0, 98.0), vec3(164.0, 194.0, 205.0), vec3(203.0, 219.0, 252.0),
+	vec3(7.0, 9.0, 24.0), vec3(18.0, 20.0, 28.0), vec3(38.0, 43.0, 66.0), vec3(95.0, 108.0, 173.0), vec3(129.0, 149.0, 222.0),
+	vec3(7.0, 9.0, 24.0), vec3(9.0, 15.0, 51.0), vec3(5.0, 67.0, 63.0), vec3(0.0, 122.0, 104.0), vec3(0.0, 176.0, 147.0));
 
 uniform vec2 screen = vec2(664.0, 373.0);
 uniform vec2 middle;
@@ -114,7 +116,9 @@ void fragment() {
 
 	float level = light * 4.2 * mix(1.0, 0.72, 1.0 - smoothstep(-0.4, 1.0, depth)) + 1.5 * smoothstep(8.0, 13.0, depth);
 	level *= 1.0 - 0.75 * behind_hud();
-	vec3 color = COLORS[int(world) * 5 + int(hue * 5.0)];
+	int ramp = KINDS[int(world) * 5 + int(hue * 5.0)] * LEVELS;
+	bool is_lit = false;
+	vec3 color;
 
 	float from_ship = abs(lanes_between(lane, ship_lane));
 	level += 0.9 * ship_light * (1.0 - smoothstep(0.0, 6.0, depth)) * (1.0 - smoothstep(0.5, 1.1, from_ship));
@@ -122,6 +126,7 @@ void fragment() {
 		float reach = length(vec2(lanes_between(lane, waves[i].x), (depth - waves[i].y) * 1.1));
 		float strength = max(0.0, 1.0 - abs(reach - (1.0 - waves[i].z) * 2.8) * 1.3) * waves[i].z;
 		if (strength > dots * 0.5) {
+			is_lit = true;
 			color = wave_colors[i];
 			level = max(level, 1.0 + strength * 2.0);
 		}
@@ -129,9 +134,11 @@ void fragment() {
 	for (int i = 0; i < 4; i++) {
 		float strength = (1.0 - smoothstep(0.0, 4.0, depth)) * misses[i].y;
 		if (strength > dots && abs(lanes_between(lane, misses[i].x)) < 0.5) {
-			color = vec3(1.0, 0.2, 0.28);
+			is_lit = true;
+			color = vec3(1.0, 0.302, 0.31);
 			level = level * 0.4 + 1.4 + strength;
 		}
 	}
-	COLOR = vec4(shade(color, int(clamp(floor(level + dots), 0.0, 4.0))), 1.0);
+	int step_up = int(clamp(floor(level + dots), 0.0, 4.0));
+	COLOR = vec4(is_lit ? shade(color, step_up) : RAMPS[ramp + step_up] / 255.0, 1.0);
 }

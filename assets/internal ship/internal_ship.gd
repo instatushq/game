@@ -3,19 +3,23 @@ class_name InternalShip extends Node2D
 @onready var ship_sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var ship_right_part: AnimatedSprite2D = $AnimatedSprite2D/RightPC
 @onready var ship_left_part: AnimatedSprite2D = $AnimatedSprite2D/LeftPC
+@onready var ship_center_part: Sprite2D = $AnimatedSprite2D/CenterPC
+@onready var broken_screens: Dictionary[StringName, Node2D] = {
+	&"Right": ship_right_part,
+	&"Left": ship_left_part,
+	&"Center": ship_center_part,
+}
+@onready var lit_ship: Sprite2D = $AnimatedSprite2D/LitShip
 @onready var issues: Issues = $Issues
 @onready var ship_health: ShipHealth = %InternalShip/Health
 @onready var animator: AnimationPlayer = $Animations
 @onready var game_manager: GameManager = %GameManager
-@onready var screens_light: PointLight2D = $AnimatedSprite2D/Lights/Screens
 @onready var alarm_sound: AudioStreamPlayer2D = $Alarm
 @onready var engine_run: AudioStreamPlayer2D = $EngineRun
 @onready var engine_running: AudioStreamPlayer2D = $EngineRunning
 @onready var engine_fail: AudioStreamPlayer2D = $EngineFail
 @onready var cosmetic_asteroids: VisualHerd = $"Visual Herd"
 @onready var difficulty_manager: DifficultyOrganizer = DifficultyManager
-@export var default_lights_texutres: Texture2D
-@export var broken_lights_texture: Texture2D
 var has_played_broken_animation: bool = false
 var is_playing_revive_animation: bool = false
 var ship_broke_during_revival: bool = false
@@ -45,8 +49,7 @@ func _ready() -> void:
 			visible = not solving
 			_toggle_ship_parts_sound(not solving)
 		)
-	ship_right_part.visible = false
-	ship_left_part.visible = false
+	_hide_broken_screens()
 	ship_sprite.frame_changed.connect(_on_ship_frame_change)
 	if ship_health != null:
 		ship_health.on_health_change.connect(_on_health_change)
@@ -67,31 +70,20 @@ func _on_ship_frame_change() -> void:
 	ship_left_part.frame = ship_sprite.frame
 	
 
-func _on_issue_resolved(zone: IssueArea2D, issue_instance: Issue) -> void:
-	ship_health.increase_health(randi_range(issue_instance.min_hp_revive, issue_instance.max_hp_revive))
-	if ship_health.health > ship_major_outage_health_amount:
-		if zone.name.containsn("right"):
-			ship_right_part.visible = false
-		elif zone.name.containsn("left"):
-			ship_left_part.visible = false
-	else:
-		ship_right_part.visible = false
-		ship_left_part.visible = false
+func _hide_broken_screens() -> void:
+	for screen in broken_screens.values():
+		screen.visible = false
+
+func _show_broken_screens() -> void:
+	for zone in issues.possible_zones:
+		broken_screens[zone.name].visible = issues.issue_in(zone) != null
+
+func _on_issue_resolved(_zone: IssueArea2D, issue_instance: Issue) -> void:
+	ship_health.increase_health(issue_instance.earned_power())
 
 func _on_issue_aborted(_zone: IssueArea2D, _issue_instance: Issue) -> void:
 	ship_health.decrease_health(5)
 
-func _on_issue_failed(zone: IssueArea2D, _issue_instance: Issue) -> void:
-	ship_health.decrease_health(difficulty_manager.process_difficulty_number_increment(3))
-	if ship_health.health > ship_major_outage_health_amount:
-		if zone.name.containsn("right"):
-			ship_right_part.visible = false
-		elif zone.name.containsn("left"):
-			ship_left_part.visible = false
-	else:
-		ship_right_part.visible = false
-		ship_left_part.visible = false
-		
 func _on_issue_segment_success(_zone: IssueArea2D, issue_instance: Issue) -> void:
 	ship_health.increase_health(issue_instance.hp_revive_per_issue_segment)
 
@@ -106,24 +98,18 @@ func _on_animation_finish() -> void:
 				ship_broke_during_revival = false
 			else:
 				ship_sprite.play("default")
-				screens_light.texture = default_lights_texutres
 				on_ship_revived.emit()
 				if ship_health.health > ship_major_outage_health_amount:
-					if issues.does_zone_have_issues(Issues.ISSUE_DIRECTION.RIGHT):
-						ship_right_part.visible = true
-					if issues.does_zone_have_issues(Issues.ISSUE_DIRECTION.LEFT):
-						ship_left_part.visible = true
+					_show_broken_screens()
 				else:
-					ship_right_part.visible = false
-					ship_left_part.visible = false
-					
+					_hide_broken_screens()
+
 			is_playing_revive_animation = false
 			has_played_broken_animation = false
 		else:
-			ship_right_part.visible = false
-			ship_left_part.visible = false
+			_hide_broken_screens()
 			ship_sprite.play("broken")
-			screens_light.texture = broken_lights_texture
+			lit_ship.visible = true
 			on_ship_broken.emit()
 
 func _on_game_manager_solving_puzzle_changed(is_solving_puzzle: bool) -> void:
@@ -134,8 +120,9 @@ func _on_game_manager_solving_puzzle_changed(is_solving_puzzle: bool) -> void:
 func _on_issues_on_clear_issues(_zone: IssueArea2D, _issues_left: bool) -> void:
 	var is_ship_healthy = ship_health.health > ship_major_outage_health_amount and not has_played_broken_animation
 	if is_ship_healthy:
-		ship_right_part.visible = issues.does_zone_have_issues(Issues.ISSUE_DIRECTION.RIGHT)
-		ship_left_part.visible = issues.does_zone_have_issues(Issues.ISSUE_DIRECTION.LEFT)
+		_show_broken_screens()
+	else:
+		_hide_broken_screens()
 
 func _on_animator_animation_finish(anim_name: StringName) -> void:
 	if anim_name == "breakdown":
@@ -145,10 +132,7 @@ func _on_animator_animation_finish(anim_name: StringName) -> void:
 
 func _on_issues_on_issue_generated(_zone: IssueArea2D, _issues_count: int) -> void:	
 	if not has_played_broken_animation:
-		if _zone.name.containsn("right"):
-			ship_right_part.visible = true
-		elif _zone.name.containsn("left"):
-			ship_left_part.visible = true
+		_show_broken_screens()
 
 func _on_health_change(_old_health: int, new_health: int) -> void:
 	if is_playing_revive_animation and new_health < ship_major_outage_health_amount:
@@ -175,17 +159,16 @@ func _toggle_major_outage(toggled: bool) -> void:
 		has_played_broken_animation = true
 		ship_sprite.play("breakdown")
 		animator.play("breakdown")
-		ship_right_part.visible = false
-		ship_right_part.visible = false
+		_hide_broken_screens()
 		on_ship_breakdown.emit()
 		_do_engine_sound_transition(false)
 	else:
 		is_playing_revive_animation = true
+		lit_ship.visible = false
 		ship_sprite.play_backwards("breakdown")
 		animator.play("revive")
 		on_ship_reviving.emit()
-		ship_right_part.visible = issues.does_zone_have_issues(Issues.ISSUE_DIRECTION.RIGHT)
-		ship_left_part.visible = issues.does_zone_have_issues(Issues.ISSUE_DIRECTION.LEFT)
+		_show_broken_screens()
 		_do_engine_sound_transition(true)
 
 func _do_engine_sound_transition(engine_state: bool) -> void:

@@ -20,6 +20,8 @@ const MAX_WHIRLS: int = 3
 const WHIRL_LIMIT: float = 120.0
 const FULL_WHIRL: int = 5
 const FIRE_CURVE: float = 0.22
+const DEMO_TIME: float = 3.4
+const DEMO_DRAWING: float = 2.4
 
 var hero_at: Vector2
 var heading: float = -PI / 2.0
@@ -42,6 +44,7 @@ var steered_for: float = INF
 var start_at: Vector2
 var hint_at: Vector2
 var hint_radius: float = 84.0
+var crystals: int = 0
 var _sky := ColorRect.new()
 var pointer_was: Vector2 = Vector2.INF
 
@@ -50,13 +53,12 @@ func _ready() -> void:
 	good_round = 1.5
 	var material := ShaderMaterial.new()
 	material.shader = SKY_SHADER
-	material.set_shader_parameter("sky", SKY)
-	material.set_shader_parameter("nebula", NEBULA)
 	_sky.material = material
 	_viewport.add_child(_sky)
 	_viewport.move_child(_sky, 0)
 
 func setup() -> void:
+	issue.draw_signs = _draw_demo_sign
 	hint_at = _middle() + Vector2(minf(133.0, size.x * 0.24), -48)
 	if size.x < 420:
 		hint_at = _middle() + Vector2(0, -56)
@@ -72,9 +74,9 @@ func setup() -> void:
 		{"at": _around(206, -0.75), "turn": -0.7, "kind": 3},
 	]
 	for i in 100:
-		streaks.append({"far": randf(), "angle": randf() * TAU, "length": randf_range(0.03, 0.1), "strength": randf_range(0.12, 0.38), "color": [Color("8fb4ff"), Color.WHITE, Color("7fe9e0")][i % 3]})
-	for i in 80:
-		stars.append({"far": sqrt(randf()), "angle": randf() * TAU, "big": i % 6 == 0})
+		streaks.append({"far": randf(), "angle": randf() * TAU, "length": randf_range(0.03, 0.1), "strength": randf_range(0.12, 0.38), "color": [Color("0a4ca0"), Color("2684ce"), Color("394c62")][i % 3]})
+	for i in 60:
+		stars.append({"far": sqrt(randf()), "angle": randf() * TAU, "look": i})
 
 func _middle() -> Vector2:
 	return (size / 2.0).floor()
@@ -275,7 +277,7 @@ func _swallow(whirl: Dictionary, delta: float) -> void:
 		gem.far -= 66.0 * delta
 		if gem.far < 6.0:
 			whirl.swallowed += 1
-			sparks(whirl.at, 6, [LIGHT_TEAL, Color("2fffc8")], 26)
+			sparks(whirl.at, 6, [LIGHT_TEAL, Color("25e9b4")], 26)
 			sound("move", 1.0 + mini(whirl.swallowed, 6) * 0.12, -8.0)
 	whirl.gems = whirl.gems.filter(func(gem): return gem.far >= 6.0)
 
@@ -284,16 +286,17 @@ func _pay(whirl: Dictionary) -> void:
 	whirl.gems = []
 	if whirl.swallowed == 0:
 		return
+	crystals += whirl.swallowed
 	reward(POWER_BY_COUNT[mini(whirl.swallowed, FULL_WHIRL)], whirl.at)
 	ring(whirl.at, 78, Color(LIGHT_TEAL, 0.55), 1.0)
-	sparks(whirl.at, 30, [Color("eafffb"), LIGHT_TEAL, Color("2fffc8")], 62)
+	sparks(whirl.at, 30, [Color("f7f8f8"), LIGHT_TEAL, Color("25e9b4")], 62)
 	sound("smash", 1.0 + mini(whirl.swallowed, 6) * 0.1)
 
 func _break_whirl(whirl: Dictionary) -> void:
 	for gem in whirl.gems:
 		var way := Vector2.from_angle(gem.angle)
 		_add_gem(whirl.at + way * maxf(gem.far, 34.0), way * 26.0)
-	sparks(whirl.at, 26, [LIGHT_TEAL, Color("ffcf3f"), Color("ff8a3f")], 46)
+	sparks(whirl.at, 26, [LIGHT_TEAL, Color("ffb547"), Color("ff4d4f")], 46)
 	sound("move", 0.6, -6.0)
 	_pay(whirl)
 
@@ -360,7 +363,7 @@ func _cut_line(at: Vector2) -> void:
 	for i in range(line.size() - 9, 0, -1):
 		if line[i].distance_to(at) > 13.0:
 			continue
-		sparks(line[i], 26, [LIGHT_TEAL, Color("ffcf3f"), Color.WHITE, Color("ff8a3f")], 46)
+		sparks(line[i], 26, [LIGHT_TEAL, Color("ffb547"), Color.WHITE, Color("ff4d4f")], 46)
 		_drop_line(line.slice(0, i + 1))
 		line = line.slice(i + 1)
 		sound("move", 0.6, -6.0)
@@ -381,6 +384,12 @@ func on_finish() -> void:
 func on_good_finish() -> void:
 	celebrate(hero_at)
 
+func result_words() -> String:
+	return score_words(Issue.count_of(crystals, "crystal"), "hit")
+
+func result_place() -> Vector2:
+	return below_hero(hero_at)
+
 func paint_sky() -> void:
 	var places := PackedVector4Array()
 	var turns := PackedFloat32Array()
@@ -393,12 +402,11 @@ func paint_sky() -> void:
 	_sky.material.set_shader_parameter("turn", turn)
 	_sky.material.set_shader_parameter("whirls", places)
 	_sky.material.set_shader_parameter("whirl_turns", turns)
+	DrawnSky.draw_dust(_canvas, size, Vector2.ZERO)
 	for star in stars:
 		var at: Vector2 = (_middle() + Vector2.from_angle(star.angle + turn * 0.35) * star.far * size.length() / 2.0).floor()
-		_canvas.draw_rect(Rect2(at, Vector2.ONE), Color(0.6, 0.8, 1, 0.45))
-		if star.big:
-			_canvas.draw_rect(Rect2(at - Vector2(2, 0), Vector2(5, 1)), Color(0.3, 0.7, 0.8, 0.3))
-			_canvas.draw_rect(Rect2(at - Vector2(0, 2), Vector2(1, 5)), Color(0.3, 0.7, 0.8, 0.3))
+		DrawnSky.draw_star(_canvas, star.look, at)
+	paint_paths()
 	for streak in streaks:
 		_paint_streak(streak)
 
@@ -429,7 +437,7 @@ func _paint_whirl(whirl: Dictionary) -> void:
 		var zoom := lerpf(0.5, 1.0, clampf(gem.far / gem.from, 0.0, 1.0))
 		for back in [2, 1, 0]:
 			var at: Vector2 = whirl.at + Vector2.from_angle(gem.angle - back * 0.16) * (gem.far + back * 3.0)
-			var tint := Color(1.12, 1.12, 1.12) if back == 0 else Color(1, 1, 1, 0.1 * (3 - back))
+			var tint := Color.WHITE if back == 0 else Color(1, 1, 1, 0.1 * (3 - back))
 			sprite(GEMS[gem.kind], Rect2(0, 0, 64, 64), at, gem.turn - back * 0.2, tint, zoom)
 
 func paint() -> void:
@@ -440,12 +448,12 @@ func paint() -> void:
 	for shown in rocks:
 		rock(shown.kind, shown.at, shown.turn)
 	for gem in gems:
-		glow(gem.at, 24, Color("2fffc8"), 0.45)
+		glow(gem.at, 24, Color("25e9b4"), 0.45)
 		sprite(GEMS[gem.kind], Rect2(0, 0, 64, 64), gem.at, gem.turn)
 	for shown in fires:
 		fire(shown.at, shown.speed.angle(), shown.seed)
 	if phase == Phase.READY:
-		_paint_hint_circle()
+		_paint_demo()
 	_paint_line()
 	_paint_hero()
 	paint_effects()
@@ -453,17 +461,37 @@ func paint() -> void:
 		_paint_hint()
 
 func _paint_hint() -> void:
-	var lines := ["Fly in circles to catch crystals"]
+	var lines := ["Fly in a circle around crystals"]
 	if size.x < 420:
-		lines = ["Fly in circles", "to catch crystals"]
+		lines = ["Fly in a circle", "around crystals"]
 	for i in lines.size():
-		words(lines[i], Vector2(size.x / 2.0 + (24 if lines.size() > 1 else 0), size.y - 28 - (lines.size() - 1 - i) * 24), Color("d9f2ff"), true)
+		words(lines[i], Vector2(size.x / 2.0 + (24 if lines.size() > 1 else 0), size.y - 28 - (lines.size() - 1 - i) * 24), Color("cbdbfc"), true)
 
-func _paint_hint_circle() -> void:
-	for i in 110:
-		if i % 4 < 2:
-			var at := hint_at + Vector2.from_angle(2.35 + 6.1 * i / 110.0) * (hint_radius - 4.0 * i / 110.0)
-			_canvas.draw_rect(Rect2(at.round(), Vector2(2, 2)), Color(LIGHT_TEAL, 0.65 - 0.35 * i / 110.0))
+func _demo_place(part: float) -> Vector2:
+	return hint_at + Vector2.from_angle(2.35 + 6.2 * part) * hint_radius
+
+func _paint_demo() -> void:
+	var time := fmod(clock, DEMO_TIME)
+	var part := minf(1.0, time / DEMO_DRAWING)
+	var points := PackedVector2Array()
+	for i in int(part * 90.0) + 2:
+		points.append(_demo_place(minf(part, i / 90.0)))
+	if part >= 1.0:
+		_paint_shape({"points": points, "age": (time - DEMO_DRAWING) * 0.55, "good": true})
+	else:
+		_paint_rope(points, 0.9)
+	var alpha := clampf((DEMO_TIME - time) * 3.0, 0.0, 1.0)
+	for i in range(3, -1, -1):
+		var ghost := _demo_place(maxf(0.0, part - i * 0.025))
+		hero_shadow("halt", 0, ghost, 0.0, false, Color(LIGHT_TEAL, (0.75 if i == 0 else 0.12) * alpha))
+	_canvas.draw_texture_rect_region(MOUSE, Rect2((_demo_place(part) + Vector2(38, 8)).round(), Vector2(14, 20)), Rect2(0, 0, 14, 20), Color(1, 1, 1, alpha))
+
+func _draw_demo_sign(signs: Signs) -> void:
+	if phase != Phase.READY:
+		return
+	var left := roundf(size.x / 2.0) - 26.0
+	signs.ink.panel(Vector2(left, 44), Vector2(52, 18), TEAL)
+	signs.ink.words_centered("Demo", Vector2(left + 26, 57), LIGHT_TEAL)
 
 func _paint_shape(shape: Dictionary) -> void:
 	var fade: float = 1.0 - shape.age / 0.55
@@ -485,7 +513,7 @@ func _paint_line() -> void:
 	_paint_rope(points, 1.0, true)
 
 func _paint_rope(points: PackedVector2Array, strength: float, fade_in: bool = false) -> void:
-	for band in [[7.0, Color("1a8f94"), 0.45], [3.0, TEAL, 1.0], [1.0, Color("eafffb"), 1.0]]:
+	for band in [[7.0, Color("007a68"), 0.45], [3.0, TEAL, 1.0], [1.0, Color("f7f8f8"), 1.0]]:
 		var colors := PackedColorArray()
 		for i in points.size():
 			var alpha: float = band[2] * strength
@@ -498,11 +526,10 @@ func _paint_hero() -> void:
 	if celebrating():
 		glow(hero_at, 90, TEAL, 0.45)
 		hero("up", 4, hero_at)
-		finished_message(hero_at)
 		return
 	var left := cos(heading) < -0.05
 	var tilt := sin(heading) * 0.35 * (-1.0 if left else 1.0)
-	glow(hero_at, 46, Color("ff3b4e") if hurt_for > 0.0 else TEAL, 0.32)
+	glow(hero_at, 46, Color("ff4d4f") if hurt_for > 0.0 else TEAL, 0.32)
 	if phase == Phase.READY:
 		hero("idle", int(clock * 6.0) % 7, hero_at)
 	elif hurt_for > 0.0:

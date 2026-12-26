@@ -1,5 +1,13 @@
 class_name WhackAMole extends Control
 
+const FASTER_PACE: float = 0.55
+const FASTER_TIME: float = 2.2
+const ASTRONAUT_COST: int = 3
+const MOST_MISSES: int = 4
+const FASTER_PLACE := Vector2(-20, -58)
+const GOLD_WORDS_PLACE := Vector2(38, -14)
+const WARNING_PLACE := Vector2(1, -5)
+
 var moles: Array[Node] = []
 var score: int = 0
 var score_goal: int = 14000
@@ -14,6 +22,10 @@ var is_playing: bool = false
 @export_range(0, 10) var revive_hp_every_n_mole_hit: int = 3
 @export var progress_bar_color: Color = Color.WHITE
 var mole_hit_count: int = 0
+var misses: int = 0
+var streak: int = 0
+var is_fast: bool = false
+var faster_for: float = 0.0
 
 signal on_game_started
 signal on_successful_hit
@@ -21,6 +33,7 @@ signal on_missed_hit
 
 func _ready() -> void:
 	parent.issue_opened.connect(func(): on_game_started.emit())
+	parent.draw_signs = _draw_signs
 	moles = get_children().filter(func(child): return child is Mole)
 	for mole in moles:
 		mole.mole_hit.connect(_on_mole_hit)
@@ -34,32 +47,86 @@ func _ready() -> void:
 	for child in xp_progress_Bar.get_children():
 		child.color = progress_bar_color
 
-func _on_mole_hit(_mole: Mole) -> void:
-	if is_on_cooldown_for_failing: return
+func _process(delta: float) -> void:
+	faster_for = maxf(0.0, faster_for - delta)
+
+func is_hovering_a_mole() -> bool:
+	return moles.any(func(mole): return mole.current_state == Mole.MoleState.OUT and mole.is_hovered())
+
+func _on_mole_hit(mole: Mole) -> void:
+	if is_on_cooldown_for_failing or parent.is_finished: return
+	if mole.kind == Mole.Kind.ASTRONAUT:
+		parent.take_power(ASTRONAUT_COST)
+		_on_mole_missed(mole)
+		return
 	on_successful_hit.emit()
-	score += score_per_mole
+	score += score_per_mole * (2 if mole.kind == Mole.Kind.GOLD else 1)
+	if mole.kind == Mole.Kind.GOLD:
+		parent.issue_noted.emit("x2", parent.screen_place(mole, mole.size / 2.0) + GOLD_WORDS_PLACE, PixelInk.GOLD, 1.5, false)
 	mole_hit_count += 1
+	streak += 1
 	if revive_hp_every_n_mole_hit != 0 and mole_hit_count % revive_hp_every_n_mole_hit == 0:
 		parent.on_issue_segment_success()
 	_update_xp_counter()
 	pc_face.play("hit")
 	pc_face_wink_timer.stop()
 	if score >= score_goal:
-		_resolve_issue()
-	
+		_finish_game()
+	elif score * 2 >= score_goal and not is_fast:
+		_go_faster()
+
+func _go_faster() -> void:
+	is_fast = true
+	faster_for = FASTER_TIME
+	for mole in moles:
+		mole.pace = FASTER_PACE
+
 func _on_mole_missed(_mole: Mole) -> void:
-	if not is_on_cooldown_for_failing:
+	if not is_on_cooldown_for_failing and not parent.is_finished:
+		misses += 1
+		streak = 0
 		is_on_cooldown_for_failing = true
 		cooldown_timer.start(0.6)
 		pc_face.play("miss")
 		on_missed_hit.emit()
-		$Miss.play()
 		pc_face_wink_timer.stop()
 		for mole in moles:
 			mole.is_player_on_cooldown = true
+		await get_tree().create_timer(SpriteCursor.HIT_TIME).timeout
+		$Miss.play()
 
-func _resolve_issue() -> void:
-	parent.issue_resolved.emit()
+func _finish_game() -> void:
+	for mole in moles:
+		mole.set_active(false)
+	var miss_words := "no misses" if misses == 0 else Issue.count_of(misses, "miss", "misses")
+	if misses > MOST_MISSES:
+		parent.finish_and_close(false, miss_words)
+		return
+	parent.finish_and_close(true, "%s, %s" % [Issue.count_of(mole_hit_count, "hit"), miss_words])
+
+func _draw_signs(signs: Signs) -> void:
+	var screen := parent.screen_place(pc_face)
+	if moles.any(func(mole): return mole.is_out() and mole.kind == Mole.Kind.ASTRONAUT):
+		signs.ink.words("Not the astronaut!", (parent.screen_place(xp_progress_Bar) + WARNING_PLACE).round(), Color("36b5f5"), 1.0)
+	for mole in moles:
+		_draw_mole_signs(signs, mole)
+	if faster_for > 0.0:
+		signs.ink.words_centered("Faster!", screen + FASTER_PLACE, Color(PixelInk.ORANGE, minf(1.0, faster_for * 3.0)), 2.0)
+
+func _draw_mole_signs(signs: Signs, mole: Mole) -> void:
+	if mole.current_state != Mole.MoleState.OUT:
+		return
+	var at := parent.screen_place(mole, mole.size / 2.0).round()
+	if mole.kind == Mole.Kind.GOLD:
+		signs.glow(at, 46, Color("ffb547"), 0.4)
+		signs.ink.words_centered("x2", at + GOLD_WORDS_PLACE, PixelInk.GOLD, 1.5, true)
+		for spark in [Vector2(-23, -20), Vector2(23, -14), Vector2(17, 16)]:
+			signs.ink.block(at + spark - Vector2(1, 3), Vector2(2, 7), Color("ffe2a0"))
+			signs.ink.block(at + spark - Vector2(3, 1), Vector2(7, 2), Color("ffe2a0"))
+	if faster_for > 0.0:
+		for side in [-1, 1]:
+			signs.ink.block(at + Vector2(side * 22 - 1, -10), Vector2(2, 8), PixelInk.LIGHT_TEAL)
+			signs.ink.block(at + Vector2(side * 26 - 1, -6), Vector2(2, 6), PixelInk.LIGHT_TEAL)
 
 func _update_xp_counter() -> void:
 	var percentage: float = float(score) / score_goal

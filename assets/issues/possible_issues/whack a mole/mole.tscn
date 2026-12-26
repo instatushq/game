@@ -1,8 +1,7 @@
-[gd_scene load_steps=38 format=3 uid="uid://bd0p0cx8fwkim"]
+[gd_scene load_steps=29 format=3 uid="uid://bd0p0cx8fwkim"]
 
 [ext_resource type="Script" uid="uid://c277f4hblehjv" path="res://assets/issues/possible_issues/whack a mole/mole.gd" id="1_qitvb"]
 [ext_resource type="Texture2D" uid="uid://c61usl5jfwyc5" path="res://assets/issues/possible_issues/whack a mole/mole out.png" id="2_c2ugc"]
-[ext_resource type="Texture2D" uid="uid://ue7dqqrebdlg" path="res://assets/issues/possible_issues/whack a mole/mole in.png" id="3_lhbmu"]
 [ext_resource type="AudioStream" uid="uid://c67ou3a2tfmau" path="res://assets/issues/possible_issues/whack a mole/hit sfx.ogg" id="4_xrqln"]
 [ext_resource type="AudioStream" uid="uid://433ykgyxnoxv" path="res://assets/issues/possible_issues/whack a mole/whack.ogg" id="5_8g346"]
 [ext_resource type="AudioStream" uid="uid://caiww357abhb6" path="res://assets/issues/possible_issues/whack a mole/mole up.ogg" id="5_j3mqj"]
@@ -59,38 +58,6 @@ region = Rect2(1300, 0, 325, 242)
 atlas = ExtResource("2_c2ugc")
 region = Rect2(975, 0, 325, 242)
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_xxghv"]
-atlas = ExtResource("3_lhbmu")
-region = Rect2(0, 0, 325, 242)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_eugmi"]
-atlas = ExtResource("3_lhbmu")
-region = Rect2(325, 0, 325, 242)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_wu8wg"]
-atlas = ExtResource("3_lhbmu")
-region = Rect2(650, 0, 325, 242)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_it4fi"]
-atlas = ExtResource("3_lhbmu")
-region = Rect2(975, 0, 325, 242)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_p7282"]
-atlas = ExtResource("2_c2ugc")
-region = Rect2(975, 0, 325, 242)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_v5dy7"]
-atlas = ExtResource("2_c2ugc")
-region = Rect2(0, 0, 325, 242)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_c7thd"]
-atlas = ExtResource("2_c2ugc")
-region = Rect2(325, 0, 325, 242)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_ewyqk"]
-atlas = ExtResource("2_c2ugc")
-region = Rect2(975, 0, 325, 242)
-
 [sub_resource type="AtlasTexture" id="AtlasTexture_mv0ip"]
 atlas = ExtResource("2_c2ugc")
 region = Rect2(1625, 0, 325, 242)
@@ -132,74 +99,6 @@ animations = [{
 }, {
 "frames": [{
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_xxghv")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_eugmi")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_wu8wg")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_it4fi")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_p7282")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_v5dy7")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_v5dy7")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_v5dy7")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_c7thd")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_c7thd")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_c7thd")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_v5dy7")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_v5dy7")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_v5dy7")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_c7thd")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_c7thd")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_c7thd")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_v5dy7")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_v5dy7")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_v5dy7")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_ewyqk")
-}],
-"loop": false,
-"name": &"hit",
-"speed": 20.0
-}, {
-"frames": [{
-"duration": 1.0,
 "texture": SubResource("AtlasTexture_mv0ip")
 }],
 "loop": true,
@@ -237,6 +136,7 @@ offset_bottom = 388.0
 grow_vertical = 2
 theme = SubResource("Theme_ovrla")
 theme_type_variation = &"FlatButton"
+action_mode = 0
 script = ExtResource("1_qitvb")
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
@@ -244,10 +144,8 @@ show_behind_parent = true
 position = Vector2(-1354, -891.52)
 scale = Vector2(15.8598, 15.8598)
 sprite_frames = SubResource("SpriteFrames_p6ds3")
-animation = &"hit"
+animation = &"down"
 autoplay = "down"
-frame = 20
-frame_progress = 1.0
 
 [node name="Timer" type="Timer" parent="."]
 one_shot = true
@@ -259,6 +157,9 @@ bus = &"Sound FX"
 
 [node name="WhackSound" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("5_8g346")
+bus = &"Sound FX"
+
+[node name="PopSound" type="AudioStreamPlayer" parent="."]
 bus = &"Sound FX"
 
 [node name="ComingUp" type="AudioStreamPlayer" parent="."]

@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://dqof01yv8quav"
+path="res://.godot/imported/gold pop.wav-69b01be0c3755d7cc65cfb9de9c7bd42.sample"
+
+[deps]
+
+source_file="res://assets/issues/possible_issues/whack a mole/gold pop.wav"
+dest_files=["res://.godot/imported/gold pop.wav-69b01be0c3755d7cc65cfb9de9c7bd42.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2

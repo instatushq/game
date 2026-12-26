@@ -19,10 +19,12 @@ signal on_emotionally_triggering_event(event_type: EMOTIONALLY_TRIGGER_EVENT, he
 @onready var systems_label_font_size: int = systems_label.label_settings.font_size
 @onready var score_label: Label = $HUDUI/XP/Score
 @onready var score_label_original_color: Color = score_label.label_settings.font_color
-@onready var game_manager: GameManager = %GameManager
+var game_manager: GameManager:
+	get: return %GameManager
 @onready var ship_node: InternalShip = %InternalShip
 @onready var ship: ShipHealth = %InternalShip/Health
-@onready var issues: Issues = %InternalShip/Issues
+var issues: Issues:
+	get: return %InternalShip/Issues
 @onready var health_hud_bars: Array[ColorRect] = []
 @onready var dialog_box: DialogBox = $HUDUI/DialogBox
 @onready var time_label: Label = $HUDUI/DialogBox/Clock
@@ -54,12 +56,15 @@ var is_force_mute: bool = true if music_bus_muted and sfx_bus_muted else false
 var started_with_force_mute: bool = is_force_mute
 
 var _freeze_score_to_nearest_cycle = false
+var _described_issue: Issue = null
+var _problems_word: String = "FOUND"
 var _healing_tween: Tween
 var _damage_tween: Tween
 
 enum EMOTIONALLY_TRIGGER_EVENT {
 	ISSUE_SPAWNED_RIGHT,
 	ISSUE_SPAWNED_LEFT,
+	ISSUE_SPAWNED_CENTER,
 	SHIP_BREAKDOWN,
 	SHIP_BOOTING_UP,
 	ISSUE_FIXED
@@ -93,10 +98,16 @@ const SYSTEMS_TITLES = [
 ]
 
 const BARS_COLORS = [
-	{ "bars_count": 3, "color": Color("216a7a")},
-	{ "bars_count": 4, "color": Color("399cb3")},
-	{ "bars_count": 4, "color": Color("72bcf2")},
+	{ "bars_count": 3, "color": Color("0a4ca0")},
+	{ "bars_count": 4, "color": Color("2684ce")},
+	{ "bars_count": 4, "color": Color("36b5f5")},
 ]
+
+const SPAWN_EVENTS: Dictionary[StringName, EMOTIONALLY_TRIGGER_EVENT] = {
+	&"Right": EMOTIONALLY_TRIGGER_EVENT.ISSUE_SPAWNED_RIGHT,
+	&"Left": EMOTIONALLY_TRIGGER_EVENT.ISSUE_SPAWNED_LEFT,
+	&"Center": EMOTIONALLY_TRIGGER_EVENT.ISSUE_SPAWNED_CENTER,
+}
 
 const IDLE_ANIMATIONS_LIST: Array[String] = ["default", "nervous", "scared"]
 const EVENTS_LINKED_DIALOGS = []
@@ -151,8 +162,17 @@ func _ready():
 	)
 
 	issues.on_issue_generated.connect(func(zone: IssueArea2D, _issues_count: int) -> void:
-		on_emotionally_triggering_event.emit(EMOTIONALLY_TRIGGER_EVENT.ISSUE_SPAWNED_RIGHT if zone.name.containsn("right") else EMOTIONALLY_TRIGGER_EVENT.ISSUE_SPAWNED_LEFT, ship.health)
+		_problems_word = "FOUND"
+		_update_systems_titles(ship.health)
+		on_emotionally_triggering_event.emit(SPAWN_EVENTS[zone.name], ship.health)
 	)
+
+	issues.on_clear_issues.connect(func(_zone: IssueArea2D, _issues_left: bool) -> void:
+		_problems_word = "LEFT"
+		_update_systems_titles(ship.health)
+	)
+
+	issues.zone_body_entered.connect(_describe_problem)
 
 	issues.on_issue_aborted.connect(_handle_unnatural_health_decrease)
 	issues.on_issue_failed.connect(_handle_unnatural_health_decrease)
@@ -223,8 +243,8 @@ func _on_health_change(old_health: float, new_health: float) -> void:
 	
 	var color_rects = health_bar_color_rects_container.get_children()
 	var health_hud_color_rects = health_hud_bar_color_rects_container.get_children()
-	health_label.text = str(int(new_health))
-	health_hud_label.text = str(int(new_health))
+	health_label.text = str(ceili(new_health))
+	health_hud_label.text = str(ceili(new_health))
 	var percent_per_bar: float = 100.0 / health_bar_color_rects_container.get_child_count()
 
 	for i in range(color_rects.size()):
@@ -307,7 +327,22 @@ func _remove_damage_effect() -> void:
 	damage_particles_big.emitting = false
 	damage_particles_small.emitting = false
 
+func _describe_problem(zone: IssueArea2D, _body: Node2D) -> void:
+	var issue := issues.issue_in(zone)
+	if issue == null or issue == _described_issue:
+		return
+	_described_issue = issue
+	var line := "%d seconds, but it pays %d%% power." if issue.seconds >= 45 else "Only %d seconds, for %d%% power."
+	if not issue.has_time_limit:
+		line = "About %d seconds, for %d%% power."
+	_portray_emotion(COMPUTER_EMOTION.DEFAULT, line % [issue.seconds, issue.power], false)
+
 func _update_systems_titles(new_health: float) -> void:
+	var problems := issues.current_issues.size()
+	if problems > 0:
+		systems_label.text = "%s\n%s" % [Issue.count_of(problems, "PROBLEM"), _problems_word]
+		systems_label.label_settings.font_size = systems_label_font_size
+		return
 	for title in SYSTEMS_TITLES:
 		if new_health > title.threshold:
 			systems_label.text = title.text
@@ -367,14 +402,32 @@ func _on_emotion_animation_ending(animation_name: String) -> void:
 
 func _play_emotion_triggering_animation(event_type: EMOTIONALLY_TRIGGER_EVENT, _health: float) -> void:
 	if event_type == EMOTIONALLY_TRIGGER_EVENT.ISSUE_FIXED:
-		_portray_emotion(COMPUTER_EMOTION.RELIEF, ISSUE_FIXED_DIALOGS.pick_random())
+		_portray_emotion(COMPUTER_EMOTION.RELIEF, _fixed_line())
 		emotion_sprite.play("relief")
 	elif event_type == EMOTIONALLY_TRIGGER_EVENT.ISSUE_SPAWNED_RIGHT:
-		_portray_emotion(COMPUTER_EMOTION.NERVOUS, ISSUE_SPAWNED_DIALOGS.pick_random())
+		_portray_emotion(COMPUTER_EMOTION.NERVOUS, _problem_line())
 		emotion_sprite.play("issue_right")
 	elif event_type == EMOTIONALLY_TRIGGER_EVENT.ISSUE_SPAWNED_LEFT:
-		_portray_emotion(COMPUTER_EMOTION.NERVOUS, ISSUE_SPAWNED_DIALOGS.pick_random())
+		_portray_emotion(COMPUTER_EMOTION.NERVOUS, _problem_line())
 		emotion_sprite.play("issue_left")
+	elif event_type == EMOTIONALLY_TRIGGER_EVENT.ISSUE_SPAWNED_CENTER:
+		_portray_emotion(COMPUTER_EMOTION.NERVOUS, _problem_line())
+
+func _problem_line() -> String:
+	if issues.has_only_first_problem():
+		return "A small one first. Go fix the computer."
+	if issues.current_issues.size() == Issues.MOST_AT_ONCE:
+		return "Three things broke! Which one first?"
+	return ISSUE_SPAWNED_DIALOGS.pick_random()
+
+func _fixed_line() -> String:
+	if game_manager.streak == 0:
+		return "That was rough, but it works again."
+	if game_manager.streak == 3:
+		return "Three in a row! Nice work."
+	if game_manager.streak > 3:
+		return "%d in a row! Nice work." % game_manager.streak
+	return ISSUE_FIXED_DIALOGS.pick_random()
 
 const ISSUE_FIXED_DIALOGS = [
 	"This is not the time to be dead in space! Keep going!",

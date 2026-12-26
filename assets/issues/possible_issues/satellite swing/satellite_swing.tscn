@@ -6,6 +6,11 @@
 
 [node name="satellite swing" type="Node2D"]
 script = ExtResource("1_issue")
+title = "Satellite swing"
+how_to = "Swing from hook to hook"
+seconds = 45
+power = 25
+track = "satellite-swing"
 hide_vignette = true
 uses_mouse = true
 hp_revive_per_issue_segment = 4
@@ -14,7 +19,6 @@ hp_loss_per_issue_segment_failed = 4
 [node name="Game" type="Node2D" parent="."]
 script = ExtResource("2_game")
 duration = 45.0
-nebula_offset = Vector2(-220, -115)
 
 [node name="Camera2D" type="Camera2D" parent="."]
 

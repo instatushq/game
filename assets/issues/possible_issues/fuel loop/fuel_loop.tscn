@@ -6,6 +6,11 @@
 
 [node name="fuel loop" type="Node2D"]
 script = ExtResource("1_issue")
+title = "Fuel loop"
+how_to = "Circle the crystals"
+seconds = 60
+power = 30
+track = "fuel-loop"
 hide_vignette = true
 uses_mouse = true
 hp_revive_per_issue_segment = 5
@@ -14,7 +19,10 @@ hp_loss_per_issue_segment_failed = 4
 [node name="Game" type="Node2D" parent="."]
 script = ExtResource("2_game")
 duration = 60.0
-nebula_offset = Vector2(-234, -115)
+paths = Vector3(190, 250, 310)
+path_marks = Vector2(0.62, 0.95)
+paths_center = Vector2(-60, -70)
+paths_on_right = false
 
 [node name="Camera2D" type="Camera2D" parent="."]
 

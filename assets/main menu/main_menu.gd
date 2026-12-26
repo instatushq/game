@@ -1,25 +1,23 @@
 extends Node2D
 
-@export var ambience_light_on_hover: float = 42.0
+const SCREEN_DIM: float = 0.7
+const SCREEN_LIT: float = 0.25
+
 @onready var transitions: TransitionScreen = $"Transition Screen"
-@onready var ambience_lights: Light2D = $Ship/Body/Lights/Ambience
 @onready var start_game_button: Button = $"Ship/Control/Start Game"
 @onready var leaderboard_button: Button = $"Ship/Control/Leaderboard"
 @onready var options_button: Button = $Ship/Control/Node2D/Options
 @onready var music_button: Button = $Ship/Control/Node2D/Music
 @onready var sfx_button: Button = $Ship/Control/Node2D/SFX
+@onready var start_game_screen: CanvasItem = $"Ship/Control/Start Game/ColorRect"
+@onready var leaderboard_screen: CanvasItem = $Ship/Control/Leaderboard/TextureRect
+@onready var options_screen: CanvasItem = $Ship/Control/Node2D/TextureRect
 @onready var menu_astronaut: MenuAstronaut = $Astronaut
 @onready var menu_hover_sound: AudioStreamPlayer = $MenuHover
 @onready var menu_click_sound: AudioStreamPlayer = $MenuClick
 @onready var start_game_sound: AudioStreamPlayer = $StartGame
 @onready var ambience_global: MainMenuAmbience = Ambience
 var menu_click_sound_offset: float = 0.05
-var original_ambience_light_energy: float = 0.0
-var default_ambience_light_position: Vector2 = Vector2(0, -21)
-var leaderboard_ambience_light_position: Vector2 = Vector2(69, 44)
-var options_ambience_light_position: Vector2 = Vector2(-64.0, -14.0)
-var music_ambience_light_position: Vector2 = Vector2(-64.0, -20.0)
-var sfx_ambience_light_position: Vector2 = Vector2(-64.0, -6.0)
 
 var music_bus = AudioServer.get_bus_index("Music")
 var sfx_bus = AudioServer.get_bus_index("Sound FX")
@@ -30,8 +28,7 @@ func _process(_delta: float) -> void:
 func _ready() -> void:
 	ambience_global.set_playing_track(true)
 	transitions.on_transition_finish.connect(_switch_to_game)
-	original_ambience_light_energy = ambience_lights.energy
-	ambience_lights.position = default_ambience_light_position
+	_light_screen(null)
 	music_button.visible = false
 	sfx_button.visible = false
 	options_button.visible = true
@@ -54,7 +51,7 @@ func _input(event: InputEvent) -> void:
 				music_button.visible = false
 				sfx_button.visible = false
 				options_button.visible = true
-				ambience_lights.position = default_ambience_light_position
+				_light_screen(null)
 
 func _on_click_start_game() -> void:
 	transitions.transition(_switch_to_game, TransitionScreen.TransitionPoint.MIDDLE)
@@ -65,7 +62,7 @@ func _on_click_options() -> void:
 	music_button.visible = true
 	sfx_button.visible = true
 	music_button.grab_focus()
-	ambience_lights.position = music_ambience_light_position
+	_light_screen(options_screen)
 	menu_click_sound.play(menu_click_sound_offset)
 
 func _on_click_leaderboard() -> void:
@@ -81,10 +78,9 @@ func _switch_to_leaderboard() -> void:
 
 func _on_hover_start_game() -> void:
 	menu_hover_sound.play(0.1)
-	_set_ambience_light_maximized(true)
+	_light_screen(start_game_screen)
 	start_game_button.grab_focus()
 	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND)
-	ambience_lights.position = default_ambience_light_position
 	if music_button.visible and sfx_button.visible:
 		music_button.visible = false
 		sfx_button.visible = false
@@ -92,16 +88,15 @@ func _on_hover_start_game() -> void:
 
 func _on_hover_leaderboard() -> void:
 	menu_hover_sound.play(0.1)
-	_set_ambience_light_maximized(true)
+	_light_screen(leaderboard_screen)
 	leaderboard_button.grab_focus()
-	ambience_lights.position = leaderboard_ambience_light_position
 	if music_button.visible and sfx_button.visible:
 		music_button.visible = false
 		sfx_button.visible = false
 		options_button.visible = true
 
 func _on_unhover_start_game() -> void:
-	_set_ambience_light_maximized(false)
+	_light_screen(null)
 	if get_viewport().gui_get_focus_owner() == start_game_button:
 		start_game_button.release_focus()
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
@@ -109,31 +104,25 @@ func _on_unhover_start_game() -> void:
 func _on_hover_options() -> void:
 	menu_hover_sound.play(0.1)
 	if not music_button.visible and not sfx_button.visible:
-		_set_ambience_light_maximized(true)
-		ambience_lights.position = options_ambience_light_position
+		_light_screen(options_screen)
 		options_button.grab_focus()
 		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND)
 
 func _on_unhover_options() -> void:
-	_set_ambience_light_maximized(false)
-	ambience_lights.position = default_ambience_light_position
+	_light_screen(null)
 	if get_viewport().gui_get_focus_owner() == options_button:
 		options_button.release_focus()
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 
-func _set_ambience_light_maximized(maximized: bool) -> void:
-	if maximized:
-		ambience_lights.energy = ambience_light_on_hover
-	else:
-		ambience_lights.energy = original_ambience_light_energy
+func _light_screen(lit: CanvasItem) -> void:
+	for screen: CanvasItem in [start_game_screen, leaderboard_screen, options_screen]:
+		screen.modulate.a = SCREEN_LIT if screen == lit else SCREEN_DIM
 
 func _on_music_focus_entered() -> void:
-	_set_ambience_light_maximized(true)
-	ambience_lights.position = music_ambience_light_position
+	_light_screen(options_screen)
 
 func _on_sfx_focus_entered() -> void:
-	_set_ambience_light_maximized(true)
-	ambience_lights.position = sfx_ambience_light_position
+	_light_screen(options_screen)
 
 func _on_music_pressed() -> void:
 	AudioServer.set_bus_mute(music_bus, not AudioServer.is_bus_mute(music_bus))

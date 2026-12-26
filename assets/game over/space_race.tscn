@@ -1,0 +1,391 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://assets/game over/space_race.gd" id="race"]
+[ext_resource type="Script" uid="uid://cy4uajxv2llta" path="res://assets/game over/leaderboard.gd" id="ui"]
+[ext_resource type="PackedScene" uid="uid://bvwxedgu7n73u" path="res://assets/game over/leaderboard_entry.tscn" id="entry"]
+[ext_resource type="FontFile" uid="uid://bxyhcqr4at0jk" path="res://fonts/munro-small.ttf" id="font"]
+
+[sub_resource type="StyleBoxFlat" id="main"]
+bg_color = Color(0.0196078, 0.262745, 0.247059, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.145098, 0.913725, 0.705882, 1)
+
+[sub_resource type="StyleBoxFlat" id="main_hover"]
+bg_color = Color(0, 0.478431, 0.407843, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.662745, 0.960784, 0.862745, 1)
+
+[sub_resource type="StyleBoxFlat" id="quiet"]
+bg_color = Color(0.0352941, 0.117647, 0.301961, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.0392157, 0.298039, 0.627451, 1)
+
+[sub_resource type="StyleBoxFlat" id="quiet_hover"]
+bg_color = Color(0.0392157, 0.298039, 0.627451, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.211765, 0.709804, 0.960784, 1)
+
+[sub_resource type="StyleBoxFlat" id="off"]
+bg_color = Color(0.027451, 0.0352941, 0.0941176, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.223529, 0.298039, 0.384314, 1)
+
+[sub_resource type="StyleBoxFlat" id="focus"]
+bg_color = Color(0, 0, 0, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.796078, 0.858824, 0.988235, 1)
+draw_center = false
+
+[sub_resource type="StyleBoxFlat" id="row"]
+bg_color = Color(0.027451, 0.0352941, 0.0941176, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.145098, 0.913725, 0.705882, 1)
+
+[sub_resource type="StyleBoxFlat" id="field"]
+bg_color = Color(0, 0, 0, 1)
+border_width_left = 4
+border_width_top = 4
+border_width_right = 4
+border_width_bottom = 4
+border_color = Color(0.223529, 0.298039, 0.384314, 1)
+
+[sub_resource type="StyleBoxFlat" id="track"]
+content_margin_left = 5.0
+content_margin_right = 5.0
+bg_color = Color(0.0352941, 0.117647, 0.301961, 1)
+
+[sub_resource type="StyleBoxFlat" id="grab"]
+bg_color = Color(0.14902, 0.517647, 0.807843, 1)
+
+[sub_resource type="StyleBoxFlat" id="grab_hover"]
+bg_color = Color(0.211765, 0.709804, 0.960784, 1)
+
+[sub_resource type="StyleBoxEmpty" id="none"]
+
+[sub_resource type="LabelSettings" id="title"]
+font = ExtResource("font")
+font_size = 75
+font_color = Color(0.968627, 0.972549, 0.972549, 1)
+
+[sub_resource type="LabelSettings" id="head"]
+font = ExtResource("font")
+font_size = 38
+font_color = Color(0.384314, 0.427451, 0.513725, 1)
+
+[sub_resource type="LabelSettings" id="yours"]
+font = ExtResource("font")
+font_size = 56
+font_color = Color(0.145098, 0.913725, 0.705882, 1)
+
+[sub_resource type="LabelSettings" id="score"]
+font = ExtResource("font")
+font_size = 56
+font_color = Color(0.968627, 0.972549, 0.972549, 1)
+
+[sub_resource type="LabelSettings" id="ask"]
+font = ExtResource("font")
+font_size = 56
+font_color = Color(0.968627, 0.972549, 0.972549, 1)
+
+[sub_resource type="LabelSettings" id="hint"]
+font = ExtResource("font")
+font_size = 38
+font_color = Color(0.643137, 0.760784, 0.803922, 1)
+
+[sub_resource type="Theme" id="main_button"]
+default_font = ExtResource("font")
+default_font_size = 56
+Button/colors/font_color = Color(0.662745, 0.960784, 0.862745, 1)
+Button/colors/font_disabled_color = Color(0.384314, 0.427451, 0.513725, 1)
+Button/colors/font_focus_color = Color(0.662745, 0.960784, 0.862745, 1)
+Button/colors/font_hover_color = Color(0.968627, 0.972549, 0.972549, 1)
+Button/colors/font_pressed_color = Color(0.968627, 0.972549, 0.972549, 1)
+Button/styles/disabled = SubResource("off")
+Button/styles/focus = SubResource("focus")
+Button/styles/hover = SubResource("main_hover")
+Button/styles/normal = SubResource("main")
+Button/styles/pressed = SubResource("main_hover")
+
+[sub_resource type="Theme" id="quiet_button"]
+default_font = ExtResource("font")
+default_font_size = 56
+Button/colors/font_color = Color(0.796078, 0.858824, 0.988235, 1)
+Button/colors/font_disabled_color = Color(0.384314, 0.427451, 0.513725, 1)
+Button/colors/font_focus_color = Color(0.796078, 0.858824, 0.988235, 1)
+Button/colors/font_hover_color = Color(0.968627, 0.972549, 0.972549, 1)
+Button/colors/font_pressed_color = Color(0.968627, 0.972549, 0.972549, 1)
+Button/styles/disabled = SubResource("off")
+Button/styles/focus = SubResource("focus")
+Button/styles/hover = SubResource("quiet_hover")
+Button/styles/normal = SubResource("quiet")
+Button/styles/pressed = SubResource("quiet_hover")
+
+[sub_resource type="Theme" id="edit"]
+default_font = ExtResource("font")
+default_font_size = 56
+LineEdit/colors/caret_color = Color(0.145098, 0.913725, 0.705882, 1)
+LineEdit/colors/font_color = Color(0.968627, 0.972549, 0.972549, 1)
+LineEdit/colors/font_placeholder_color = Color(0.384314, 0.427451, 0.513725, 1)
+LineEdit/colors/font_uneditable_color = Color(0.643137, 0.760784, 0.803922, 1)
+LineEdit/colors/selection_color = Color(0.0392157, 0.298039, 0.627451, 1)
+LineEdit/constants/caret_width = 4
+LineEdit/styles/focus = SubResource("none")
+LineEdit/styles/normal = SubResource("none")
+LineEdit/styles/read_only = SubResource("none")
+
+[sub_resource type="Theme" id="list"]
+VScrollBar/styles/grabber = SubResource("grab")
+VScrollBar/styles/grabber_highlight = SubResource("grab_hover")
+VScrollBar/styles/grabber_pressed = SubResource("grab_hover")
+VScrollBar/styles/scroll = SubResource("track")
+
+[node name="SpaceRace" type="Node2D"]
+script = ExtResource("race")
+
+[node name="Leaderboard" type="Control" parent="."]
+visibility_layer = 2
+layout_mode = 3
+anchors_preset = 0
+offset_right = 2490.0
+offset_bottom = 1399.0
+script = ExtResource("ui")
+entry_scene = ExtResource("entry")
+
+[node name="Title" type="Label" parent="Leaderboard"]
+layout_mode = 0
+offset_left = 135.0
+offset_top = 109.0
+offset_right = 1136.0
+offset_bottom = 191.0
+text = "The Space Race"
+label_settings = SubResource("title")
+vertical_alignment = 1
+
+[node name="RankHead" type="Label" parent="Leaderboard"]
+layout_mode = 0
+offset_left = 135.0
+offset_top = 214.0
+offset_right = 322.0
+offset_bottom = 266.0
+text = "Rank"
+label_settings = SubResource("head")
+vertical_alignment = 1
+
+[node name="NameHead" type="Label" parent="Leaderboard"]
+layout_mode = 0
+offset_left = 345.0
+offset_top = 214.0
+offset_right = 720.0
+offset_bottom = 266.0
+text = "Name"
+label_settings = SubResource("head")
+vertical_alignment = 1
+
+[node name="ScoreHead" type="Label" parent="Leaderboard"]
+layout_mode = 0
+offset_left = 832.0
+offset_top = 214.0
+offset_right = 1072.0
+offset_bottom = 266.0
+text = "Score"
+label_settings = SubResource("head")
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="List" type="ScrollContainer" parent="Leaderboard"]
+layout_mode = 0
+offset_left = 135.0
+offset_top = 285.0
+offset_right = 1136.0
+offset_bottom = 1140.0
+theme = SubResource("list")
+horizontal_scroll_mode = 0
+
+[node name="Entries" type="VBoxContainer" parent="Leaderboard/List"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="Form" type="Panel" parent="Leaderboard"]
+layout_mode = 0
+offset_left = 112.0
+offset_top = 1035.0
+offset_right = 1159.0
+offset_bottom = 1125.0
+visible = false
+theme_override_styles/panel = SubResource("row")
+
+[node name="Rank" type="Label" parent="Leaderboard/Form"]
+layout_mode = 0
+offset_left = 22.0
+offset_top = 0.0
+offset_right = 225.0
+offset_bottom = 90.0
+text = ""
+label_settings = SubResource("yours")
+vertical_alignment = 1
+
+[node name="NameEdit" type="LineEdit" parent="Leaderboard/Form"]
+layout_mode = 0
+offset_left = 232.0
+offset_top = 0.0
+offset_right = 720.0
+offset_bottom = 90.0
+theme = SubResource("edit")
+placeholder_text = "Your name"
+max_length = 19
+caret_blink = true
+
+[node name="Score" type="Label" parent="Leaderboard/Form"]
+layout_mode = 0
+offset_left = 720.0
+offset_top = 0.0
+offset_right = 960.0
+offset_bottom = 90.0
+text = "0"
+label_settings = SubResource("score")
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="Save" type="Button" parent="Leaderboard"]
+layout_mode = 0
+offset_left = 135.0
+offset_top = 1162.0
+offset_right = 622.0
+offset_bottom = 1260.0
+visible = false
+theme = SubResource("main_button")
+disabled = true
+text = "Save"
+
+[node name="MainMenu" type="Button" parent="Leaderboard"]
+layout_mode = 0
+offset_left = 135.0
+offset_top = 1222.0
+offset_right = 1136.0
+offset_bottom = 1320.0
+theme = SubResource("main_button")
+text = "Main menu"
+
+[node name="LinkForm" type="ColorRect" parent="Leaderboard"]
+layout_mode = 0
+offset_left = -3750.0
+offset_top = -3750.0
+offset_right = 6240.0
+offset_bottom = 5149.0
+visible = false
+z_index = 1
+color = Color(0, 0, 0, 0.6)
+
+[node name="Panel" type="Panel" parent="Leaderboard/LinkForm"]
+layout_mode = 0
+offset_left = 4470.0
+offset_top = 4215.0
+offset_right = 5520.0
+offset_bottom = 4672.0
+theme_override_styles/panel = SubResource("row")
+
+[node name="Question" type="Label" parent="Leaderboard/LinkForm/Panel"]
+layout_mode = 0
+offset_left = 60.0
+offset_top = 52.0
+offset_right = 922.0
+offset_bottom = 120.0
+text = "Add a link to your name?"
+label_settings = SubResource("ask")
+vertical_alignment = 1
+
+[node name="Hint" type="Label" parent="Leaderboard/LinkForm/Panel"]
+layout_mode = 0
+offset_left = 60.0
+offset_top = 124.0
+offset_right = 990.0
+offset_bottom = 176.0
+text = ""
+label_settings = SubResource("hint")
+vertical_alignment = 1
+clip_text = true
+
+[node name="Field" type="Panel" parent="Leaderboard/LinkForm/Panel"]
+layout_mode = 0
+offset_left = 60.0
+offset_top = 195.0
+offset_right = 990.0
+offset_bottom = 285.0
+theme_override_styles/panel = SubResource("field")
+
+[node name="LinkEdit" type="LineEdit" parent="Leaderboard/LinkForm/Panel/Field"]
+layout_mode = 0
+offset_left = 22.0
+offset_top = 0.0
+offset_right = 908.0
+offset_bottom = 90.0
+theme = SubResource("edit")
+placeholder_text = "Social media URL"
+max_length = 2000
+caret_blink = true
+
+[node name="Save" type="Button" parent="Leaderboard/LinkForm/Panel"]
+layout_mode = 0
+offset_left = 60.0
+offset_top = 322.0
+offset_right = 510.0
+offset_bottom = 412.0
+theme = SubResource("main_button")
+text = "Save"
+
+[node name="Skip" type="Button" parent="Leaderboard/LinkForm/Panel"]
+layout_mode = 0
+offset_left = 540.0
+offset_top = 322.0
+offset_right = 990.0
+offset_bottom = 412.0
+theme = SubResource("quiet_button")
+text = "Skip"
+
+[node name="Close" type="Button" parent="Leaderboard/LinkForm/Panel"]
+layout_mode = 0
+offset_left = 938.0
+offset_top = 38.0
+offset_right = 1012.0
+offset_bottom = 112.0
+theme_override_colors/font_color = Color(0.643137, 0.760784, 0.803922, 1)
+theme_override_colors/font_hover_color = Color(0.968627, 0.972549, 0.972549, 1)
+theme_override_fonts/font = ExtResource("font")
+theme_override_font_sizes/font_size = 56
+theme_override_styles/focus = SubResource("focus")
+text = "X"
+flat = true
+
+[node name="SubmitScore" type="HTTPRequest" parent="Leaderboard"]
+
+[node name="QueryRank" type="HTTPRequest" parent="Leaderboard"]
+
+[connection signal="text_changed" from="Leaderboard/Form/NameEdit" to="Leaderboard" method="_on_name_edit_text_changed"]
+[connection signal="text_submitted" from="Leaderboard/Form/NameEdit" to="Leaderboard" method="_on_name_edit_text_submitted"]
+[connection signal="pressed" from="Leaderboard/Save" to="Leaderboard" method="_on_save_score_pressed"]
+[connection signal="pressed" from="Leaderboard/MainMenu" to="Leaderboard" method="_on_press_main_menu"]
+[connection signal="text_submitted" from="Leaderboard/LinkForm/Panel/Field/LinkEdit" to="Leaderboard" method="_on_link_edit_text_submitted"]
+[connection signal="pressed" from="Leaderboard/LinkForm/Panel/Save" to="Leaderboard" method="_on_click_social_media_save"]
+[connection signal="pressed" from="Leaderboard/LinkForm/Panel/Skip" to="Leaderboard" method="_on_click_social_media_skip"]
+[connection signal="pressed" from="Leaderboard/LinkForm/Panel/Close" to="Leaderboard" method="_on_close_form_pressed"]

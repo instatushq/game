@@ -6,18 +6,12 @@ class_name MenuAstronaut
 @export var protective_radius: float = 50.0
 @export var max_velocity: float = 300.0  
 @export var damping: float = 0.95  
-@export var light_transition_duration: float = 0.5
 
 @onready var astronaut_sprite = $SpriteContainer/Sprite
 @onready var idle_timer: Timer = $SpriteContainer/Sprite/Timer
 @onready var astronaut_local_position: Vector2 = astronaut_sprite.position
-@onready var astronaut_light: Light2D = $SpriteContainer/PointLight2D
-@onready var astronaught_light_scale: Vector2 = astronaut_light.scale
-@onready var astronaut_light_energy: float = astronaut_light.energy
 
 var is_moving: bool = false
-var current_light_tween: Tween = null
-var target_light_energy: float = 0.0
 var stand_away_from_mouse: bool = false
 
 var max_movement_time_to_play_halt_animation: float = 0.6
@@ -27,8 +21,6 @@ signal movement_began
 signal movement_ended
 
 func _ready() -> void:
-	astronaut_light.energy = 0
-	target_light_energy = 0.0
 	idle_timer.stop()
 	idle_timer.timeout.connect(handle_animation_idle_blink)
 	movement_began.connect(handle_movement_began)
@@ -67,22 +59,10 @@ func _physics_process(_delta: float) -> void:
 		astronaut_sprite.position.x = -astronaut_local_position.x
 		astronaut_sprite.flip_h = false
 		rotation = direction.angle()
-		astronaut_light.scale = astronaught_light_scale
 	elif direction.x < 0:
 		astronaut_sprite.position.x = astronaut_local_position.x
 		astronaut_sprite.flip_h = true
 		rotation = direction.angle() + PI
-		astronaut_light.scale = astronaught_light_scale * -1
-
-func interpolate_light_energy(target: float) -> void:
-	if current_light_tween:
-		current_light_tween.kill()
-	
-	current_light_tween = create_tween()
-	current_light_tween.tween_property(astronaut_light, "energy", target, light_transition_duration)\
-		.set_trans(Tween.TRANS_SINE)\
-		.set_ease(Tween.EASE_IN_OUT)
-	target_light_energy = target
 
 func handle_animation_idle_blink() -> void:
 	astronaut_sprite.play("idle_blink")
@@ -98,10 +78,8 @@ func _on_sprite_animation_finished() -> void:
 func handle_movement_began() -> void:
 	started_moving_timer = Time.get_unix_time_from_system()
 	astronaut_sprite.play("begin_flight")
-	interpolate_light_energy(astronaut_light_energy)
 
 func handle_movement_ended() -> void:
-	interpolate_light_energy(0.0)
 	var time_now = Time.get_unix_time_from_system()
 	var time_since_started_moving = time_now - started_moving_timer
 

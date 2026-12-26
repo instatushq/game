@@ -1,0 +1,24 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+uid="uid://cue25i1701v24"
+path="res://.godot/imported/clink.wav-79e3cedfd12e0d2f218232b1a4b4e581.sample"
+
+[deps]
+
+source_file="res://assets/issues/possible_issues/barrel invader/sounds/clink.wav"
+dest_files=["res://.godot/imported/clink.wav-79e3cedfd12e0d2f218232b1a4b4e581.sample"]
+
+[params]
+
+force/8_bit=false
+force/mono=false
+force/max_rate=false
+force/max_rate_hz=44100
+edit/trim=false
+edit/normalize=false
+edit/loop_mode=0
+edit/loop_begin=0
+edit/loop_end=-1
+compress/mode=2
