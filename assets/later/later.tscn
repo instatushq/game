@@ -4,4 +4,4 @@
 
 [node name="Later" type="Node"]
 script = ExtResource("1_later")
-mini_game_paths = Array[String](["res://assets/issues/possible_issues/whack a mole/whack a mole.tscn", "res://assets/issues/possible_issues/tempest/tempest.tscn", "res://assets/issues/possible_issues/satellite swing/satellite_swing.tscn", "res://assets/issues/possible_issues/meteor dash/meteor_dash.tscn", "res://assets/issues/possible_issues/fuel loop/fuel_loop.tscn", "res://assets/issues/possible_issues/barrel invader/barrel_invader.tscn"])
+mini_game_paths = Array[String](["res://assets/issues/possible_issues/meteor dash/meteor_dash.tscn", "res://assets/issues/possible_issues/whack a mole/whack a mole.tscn", "res://assets/issues/possible_issues/tempest/tempest.tscn", "res://assets/issues/possible_issues/satellite swing/satellite_swing.tscn", "res://assets/issues/possible_issues/fuel loop/fuel_loop.tscn", "res://assets/issues/possible_issues/barrel invader/barrel_invader.tscn"])

@@ -34,7 +34,7 @@ func _ready() -> void:
 		zone.body_entered.connect(_on_area_entered.bind(zone))
 		zone.body_exited.connect(_on_area_exited.bind(zone))
 
-	## The first mini game in the list is the shortest one, so every run opens with it.
+	## Every run opens with the first mini game in the list.
 	var possible_issues_weights: Array[float] = []
 	for index in Later.mini_game_paths.size():
 		possible_issues_weights.append(1.0 if index == 0 else 0.0)

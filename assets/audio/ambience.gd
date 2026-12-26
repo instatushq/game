@@ -9,5 +9,5 @@ func set_playing_track(value: bool):
 		late_stream.play()
 		is_playing_track = true
 	elif not value and is_playing_track:
-		late_stream.stop()
+		late_stream.fade_out()
 		is_playing_track = false

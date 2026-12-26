@@ -9,7 +9,7 @@ const BLAST: float = 90.0
 const LANE: float = 19.0
 const SLOW_MUSIC := preload("res://assets/audio/background/music_slow.ogg")
 const SLOW_TRACK: String = "meteor-dash-slow"
-const SLOW_MUSIC_PITCH: float = 0.72
+const SLOW_MUSIC_PITCH: float = 0.8
 const QUIET_MUSIC: float = 0.18
 
 const LONG_DASH: int = 6
@@ -88,7 +88,7 @@ func _bend_music(delta: float) -> void:
 		return
 	if music_slow == 0.0 or _is_song_replaced():
 		_pick_song()
-	music_slow = move_toward(music_slow, 1.0 if slowing else 0.0, delta / (0.32 if slowing else 0.24))
+	music_slow = move_toward(music_slow, 1.0 if slowing else 0.0, delta / (0.45 if slowing else 0.4))
 	if music_slow == 0.0:
 		_restore_music()
 		return
@@ -98,9 +98,9 @@ func _bend_music(delta: float) -> void:
 	var wobble := sin(clock * TAU * 1.7) * 0.014 * amount
 	_song.pitch_scale = lerpf(1.0, SLOW_MUSIC_PITCH, amount) + wobble
 	if _slow_music.playing:
-		_song.volume_db = linear_to_db(lerpf(1.0, QUIET_MUSIC, amount))
+		game_track.dip = lerpf(1.0, QUIET_MUSIC, amount)
 	_slow_music.pitch_scale = _song.pitch_scale
-	_slow_music.volume_db = linear_to_db(maxf(amount, 0.001))
+	_slow_music.volume_db = linear_to_db(maxf(amount * game_track.loudness_of(_song), 0.001))
 
 func _pick_song() -> void:
 	_song.pitch_scale = 1.0
@@ -116,8 +116,7 @@ func _restore_music() -> void:
 	music_slow = 0.0
 	_slow_music.stop()
 	_song.pitch_scale = 1.0
-	if not _is_song_replaced():
-		_song.volume_db = 0.0
+	game_track.dip = 1.0
 
 func _dash_end() -> Vector2:
 	var way := pointer - hero_at

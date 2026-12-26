@@ -3,13 +3,20 @@ class_name GameTrack extends AudioStreamPlayer
 ## Swaps the ship's music for a mini game's own track. A game without a track keeps the ship's music.
 
 const FOLDER: String = "music/"
-const FADE_TIME: float = 0.4
+const FADE_TIME: float = 1.8
 const SILENT: float = 0.001
 
 var _tracks: Dictionary[String, AudioStreamOggVorbis] = {}
 var _downloading: Dictionary[String, bool] = {}
 var _wanted: String = ""
 var _fade: Tween
+var _amount: float = 0.0
+
+## Turns the music down without disturbing a fade that is still running.
+var dip: float = 1.0:
+	set(value):
+		dip = value
+		_mix(_amount)
 
 @onready var ship_music: AudioStreamPlayer = get_parent()
 
@@ -29,9 +36,9 @@ func start(track: String) -> void:
 	prepare(track)
 	if not _tracks.has(track):
 		return
-	stream = _tracks[track]
-	volume_db = linear_to_db(SILENT)
-	play()
+	if not playing or stream != _tracks[track]:
+		stream = _tracks[track]
+		play()
 	_fade_to(1.0)
 
 func find(track: String) -> AudioStreamOggVorbis:
@@ -50,7 +57,10 @@ func finish_now() -> void:
 		return
 	_fade.kill()
 	stop()
-	ship_music.volume_db = 0.0
+	_mix(0.0)
+
+func loudness_of(player: AudioStreamPlayer) -> float:
+	return sin(_amount * PI / 2.0) if player == self else cos(_amount * PI / 2.0)
 
 func _address_of(track: String) -> String:
 	var folder: String = JavaScriptBridge.eval("new URL('%s', document.baseURI).href" % FOLDER)
@@ -74,8 +84,9 @@ func _fade_to(amount: float) -> void:
 	if _fade != null:
 		_fade.kill()
 	_fade = create_tween()
-	_fade.tween_method(_mix, db_to_linear(volume_db), amount, FADE_TIME)
+	_fade.tween_method(_mix, _amount, amount, FADE_TIME)
 
 func _mix(amount: float) -> void:
-	volume_db = linear_to_db(maxf(amount, SILENT))
-	ship_music.volume_db = linear_to_db(maxf(1.0 - amount, SILENT))
+	_amount = amount
+	volume_db = linear_to_db(maxf(loudness_of(self) * dip, SILENT))
+	ship_music.volume_db = linear_to_db(maxf(loudness_of(ship_music) * dip, SILENT))

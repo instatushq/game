@@ -24,7 +24,6 @@ const ERROR_COLOR := Color("ff9a8c")
 @onready var social_media_container: ColorRect = $LinkForm
 @onready var current_player_score = Stats.current_score
 @onready var music: AudioStreamPlayer = Music
-@onready var music_volume: float = music.volume_db
 @onready var hint_label: Label = $LinkForm/Panel/Hint
 @onready var hint_color: Color = hint_label.label_settings.font_color
 @onready var social_media_url_input: LineEdit = $LinkForm/Panel/Field/LinkEdit
@@ -101,11 +100,7 @@ func _on_press_main_menu() -> void:
 		get_tree().change_scene_to_file("res://assets/main menu/main menu.tscn")
 	,TransitionScreen.TransitionPoint.MIDDLE)
 
-	var tween = create_tween()
-	tween.tween_property(music, "volume_db", -80.0, 0.4)  # Fade to silence over 0.5 seconds
-	await tween.finished
-	music.get_node("LateStream").stop()
-	music.volume_db = music_volume
+	music.get_node("LateStream").fade_out()
 
 func _on_save_score_pressed() -> void:
 	_ask_for_link()
