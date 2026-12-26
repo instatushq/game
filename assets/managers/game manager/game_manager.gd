@@ -46,6 +46,7 @@ var music_bus_index: int = AudioServer.get_bus_index("Music")
 @onready var death_timer: Timer = Timer.new()
 
 func _ready() -> void:
+	game_stats.start_run()
 	difficulty_manager.set_difficulty(DifficultyOrganizer.DIFFICULTY.EASY)
 	add_child(death_timer)
 	death_timer.one_shot = true
@@ -62,6 +63,9 @@ func _ready() -> void:
 
 	on_open_issue.connect(_on_open_issue)
 	on_close_issue.connect(_on_close_issue)
+
+func _exit_tree() -> void:
+	game_stats.finish_run()
 
 func _on_open_issue(issue: Issue) -> void:
 	if issue.hide_vignette:
