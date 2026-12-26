@@ -4,13 +4,17 @@ const YELLOW_BARREL := preload("res://assets/issues/possible_issues/barrel invad
 const DASH_SPEED: float = 1300.0
 const DASH_MIN: float = 60.0
 const DASH_MAX: float = 250.0
-const SLOW: float = 0.16
+const SLOW: float = 0.2
+const LONG_AIM_SPEED: float = 0.65
+const LONG_AIM := Vector2(0.6, 1.8)
+const CHARGE_SPEED: float = 0.45
+const ROCK_CHARGE: float = 0.34
 const BLAST: float = 90.0
 const LANE: float = 19.0
 const SLOW_MUSIC := preload("res://assets/audio/background/music_slow.ogg")
 const SLOW_TRACK: String = "meteor-dash-slow"
-const SLOW_MUSIC_PITCH: float = 0.8
-const QUIET_MUSIC: float = 0.18
+const SLOW_MUSIC_PITCH: float = 0.93
+const QUIET_MUSIC: float = 0.35
 
 const LONG_DASH: int = 6
 
@@ -31,6 +35,7 @@ var next_fire: float = 3.0
 var next_bomb: float = 6.0
 var run: int = 0
 var smashed: int = 0
+var aimed_for: float = 0.0
 var music_slow: float = 0.0
 var _slow_music := AudioStreamPlayer.new()
 var _song: AudioStreamPlayer = Music
@@ -75,6 +80,7 @@ func on_release() -> void:
 		sound("empty", 1.0, -8.0)
 		return
 	charge -= 1.0
+	aimed_for = 0.0
 	dash_to = _dash_end()
 	facing_left = dash_to.x < hero_at.x
 	dashing = true
@@ -82,20 +88,24 @@ func on_release() -> void:
 	trail.append({"from": hero_at, "to": hero_at, "age": 0.0})
 	sound("launch", 1.2, -4.0)
 
+## Slow motion wears off when aiming takes long.
+func _focus() -> float:
+	return 1.0 - smoothstep(LONG_AIM.x, LONG_AIM.y, aimed_for)
+
 func _bend_music(delta: float) -> void:
 	var slowing := holding and phase == Phase.PLAYING
 	if not slowing and music_slow == 0.0:
 		return
 	if music_slow == 0.0 or _is_song_replaced():
 		_pick_song()
-	music_slow = move_toward(music_slow, 1.0 if slowing else 0.0, delta / (0.45 if slowing else 0.4))
+	music_slow = move_toward(music_slow, _focus() if slowing else 0.0, delta / (0.45 if slowing else 0.4))
 	if music_slow == 0.0:
 		_restore_music()
 		return
 	if _song.playing and _slow_music.stream != null and not _slow_music.playing:
 		_slow_music.play(_song.get_playback_position())
 	var amount := smoothstep(0.0, 1.0, music_slow)
-	var wobble := sin(clock * TAU * 1.7) * 0.014 * amount
+	var wobble := sin(clock * TAU * 1.7) * 0.005 * amount
 	_song.pitch_scale = lerpf(1.0, SLOW_MUSIC_PITCH, amount) + wobble
 	if _slow_music.playing:
 		game_track.dip = lerpf(1.0, QUIET_MUSIC, amount)
@@ -129,10 +139,15 @@ func _inside(at: Vector2, edge: float) -> Vector2:
 	return at.clamp(Vector2(edge, edge + 14), size - Vector2(edge, edge + 14))
 
 func play(real_delta: float) -> void:
-	var delta := real_delta * (SLOW if holding else 1.0)
+	var delta := real_delta
+	if holding:
+		aimed_for += real_delta
+		delta *= lerpf(LONG_AIM_SPEED, SLOW, _focus())
+	else:
+		aimed_for = maxf(0.0, aimed_for - real_delta)
 	if holding and absf(pointer.x - hero_at.x) > 6.0:
 		facing_left = pointer.x < hero_at.x
-	charge = minf(3.0, charge + delta * 0.8)
+	charge = minf(3.0, charge + delta * CHARGE_SPEED)
 	for streak in trail:
 		streak.age += real_delta
 	trail = trail.filter(func(streak): return streak.age < 0.35)
@@ -151,7 +166,7 @@ func _dash(delta: float) -> void:
 	for rock_hit in rocks:
 		if not rock_hit.gone and _near_path(rock_hit.at, from, hero_at) < 34.0:
 			_break(rock_hit)
-			charge = minf(3.0, charge + 1.0)
+			charge = minf(3.0, charge + ROCK_CHARGE)
 			reward(rock_power, rock_hit.at)
 			shake = maxf(shake, 0.25)
 	for bomb in bombs:
@@ -224,9 +239,10 @@ func _add_more(delta: float) -> void:
 		for i in randi_range(2, 3):
 			_add_rock(at + Vector2(randf_range(-44, 44), randf_range(-44, 44)))
 	if next_fire <= 0.0:
-		var pace: float = by_level([1.8, 1.6, 1.15, 1.9])
+		var pace: float = by_level([1.1, 1.05, 0.95, 1.5])
 		next_fire = lerpf(pace, pace * 0.6, played / duration)
-		_add_fires(by_level([1, 1, 1, 3]))
+		var most: int = by_level([2, 2, 2, 3])
+		_add_fires(most if played > duration * 0.4 else most - 1)
 	if next_bomb <= 0.0 and bombs.size() < 2:
 		next_bomb = randf_range(6.0, 9.0)
 		bombs.append({"at": _outside(), "to": _inside(Vector2(randf() * size.x, randf() * size.y), 70.0), "gone": false})
@@ -250,7 +266,7 @@ func _add_rock(at: Vector2) -> void:
 func _add_fires(count: int) -> void:
 	var from := _outside()
 	var way := (hero_at + Vector2(randf_range(-40, 40), randf_range(-40, 40)) - from).normalized()
-	var pace: float = by_level([130, 140, 165, 190]) * randf_range(0.85, 1.15)
+	var pace: float = by_level([150, 165, 185, 210]) * randf_range(0.85, 1.15)
 	for i in count:
 		var place := i - (count - 1) / 2.0
 		var at := from + way.orthogonal() * place * 46.0 - way * absf(place) * 34.0
@@ -277,7 +293,7 @@ func _move_fires(delta: float) -> void:
 			was_hit = true
 			sparks(moving.at, 40, FLAME, 54)
 	if was_hit:
-		mistake(hero_at)
+		mistake(hero_at, 1.1)
 		for moving in fires:
 			if moving.at.distance_to(hero_at) < 124.0:
 				moving.gone = true
@@ -299,7 +315,7 @@ func result_place() -> Vector2:
 
 func paint() -> void:
 	if holding and phase == Phase.PLAYING:
-		_canvas.draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.157, 0.55, 0.16))
+		_canvas.draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.157, 0.55, 0.16 * _focus()))
 		_paint_lane()
 	for streak in trail:
 		_paint_streak(streak)

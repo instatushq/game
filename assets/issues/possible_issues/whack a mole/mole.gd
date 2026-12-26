@@ -20,8 +20,7 @@ var current_state: MoleState = MoleState.DOWN
 var is_active: bool = true
 var kind: Kind = Kind.MOLE
 var pace: float = 1.0
-var _astronaut_hole := Control.new()
-var _astronaut := Sprite2D.new()
+var _astronaut := MoleAstronaut.new()
 var _astronaut_move: Tween
 var _pop := MolePop.new()
 
@@ -34,9 +33,7 @@ const MAX_TIME_OUTSIDE = 1.5
 const GOLD_CHANCE: float = 0.14
 const ASTRONAUT_CHANCES: Array[float] = [0.12, 0.15, 0.18, 0.2]
 const GOLD_LOOK := preload("res://assets/issues/possible_issues/whack a mole/gold_mole.gdshader")
-const ASTRONAUT := preload("res://assets/astronaut/sprites/halting.png")
-const ASTRONAUT_PART := Rect2(26, 20, 36, 30)
-const ASTRONAUT_ZOOM: float = 3.75
+const HOLE_FRONT := Vector2(92, 69)
 const POP := preload("res://assets/issues/possible_issues/whack a mole/pop.wav")
 const GOLD_POP := preload("res://assets/issues/possible_issues/whack a mole/gold pop.wav")
 const POP_PLACE := Vector2(77.5, 47)
@@ -59,19 +56,10 @@ func _ready() -> void:
 	_start_random_timer()
 
 func _add_astronaut() -> void:
-	_astronaut.texture = ASTRONAUT
-	_astronaut.region_enabled = true
-	_astronaut.region_rect = ASTRONAUT_PART
-	_astronaut.centered = false
-	_astronaut.scale = Vector2.ONE * ASTRONAUT_ZOOM / get_parent().scale.x
-	_astronaut_hole.size = ASTRONAUT_PART.size * _astronaut.scale
-	_astronaut_hole.position = Vector2((size.x - _astronaut_hole.size.x) / 2.0, size.y * 0.72 - _astronaut_hole.size.y)
-	_astronaut_hole.clip_contents = true
-	_astronaut_hole.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_astronaut.position.y = _astronaut_hole.size.y
-	_astronaut.visible = false
-	_astronaut_hole.add_child(_astronaut)
-	add_child(_astronaut_hole)
+	_astronaut.scale = animated_sprite.scale / MoleAstronaut.PIXELS_PER_MOLE_PIXEL
+	_astronaut.position = animated_sprite.position + HOLE_FRONT * animated_sprite.scale
+	_astronaut.show_behind_parent = true
+	add_child(_astronaut)
 
 ## The pieces fly over every mole and under the hammer.
 func _add_pop() -> void:
@@ -89,9 +77,7 @@ func _move_astronaut(is_up: bool) -> void:
 	if _astronaut_move:
 		_astronaut_move.kill()
 	_astronaut_move = create_tween()
-	_astronaut.visible = true
-	_astronaut_move.tween_property(_astronaut, "position:y", 0.0 if is_up else _astronaut_hole.size.y, 0.14)
-	_astronaut_move.tween_callback(func(): _astronaut.visible = is_up)
+	_astronaut_move.tween_property(_astronaut, "risen", 1.0 if is_up else 0.0, 0.14)
 
 func _choose_kind() -> void:
 	kind = Kind.MOLE
