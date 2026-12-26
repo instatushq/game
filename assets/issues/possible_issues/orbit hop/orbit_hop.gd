@@ -147,13 +147,18 @@ func _pull_at(at: Vector2, time: float) -> Vector2:
 		pull += (planet.at - at).normalized() * strength * clampf(1.0 - gap / reach, 0.0, 1.0)
 	return pull
 
+func _is_touching(planet: Dictionary, at: Vector2, time: float) -> bool:
+	if planet.gone or (is_same(planet, last) and time < LEAVE_TIME):
+		return false
+	return at.distance_to(planet.at) <= planet.r + FEET
+
 func _fly(delta: float) -> void:
 	air_for += delta
 	speed = (speed + _pull_at(hero_at, air_for) * delta).limit_length(430.0)
 	hero_at += speed * delta
 	turn = lerp_angle(turn, speed.angle() + PI / 2.0, minf(1.0, delta * 7.0))
 	for planet in planets:
-		if planet.gone or hero_at.distance_to(planet.at) > planet.r + FEET or (is_same(planet, last) and air_for < LEAVE_TIME):
+		if not _is_touching(planet, hero_at, air_for):
 			continue
 		if planet.red:
 			_burn(planet)
@@ -280,7 +285,7 @@ func _paint_way() -> void:
 		at += moving * 0.03
 		if i % 2 == 0:
 			_canvas.draw_rect(Rect2(to_screen(at).round(), Vector2(2, 2)), Color(LIGHT_TEAL, 0.8 * (1.0 - i / 38.0)))
-		if i > 6 and planets.any(func(planet): return planet.at.distance_to(at) < planet.r + 10.0):
+		if planets.any(func(planet): return _is_touching(planet, at, (i + 1) * 0.03)):
 			break
 	last = was
 

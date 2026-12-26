@@ -250,11 +250,12 @@ func _run(delta: float) -> void:
 	if not on_plate or is_open:
 		on_plate = false
 		fall = clampf(fall + side * FALL * delta, -FASTEST, FASTEST)
+		var was_past := (hero_at.y - plate) * side
 		hero_at.y += fall * delta
-		var is_past := (hero_at.y - plate) * side >= 0.0
-		if is_past and not is_open and (hero_at.y - plate) * side < 24.0:
+		var past := (hero_at.y - plate) * side
+		if past >= 0.0 and not is_open and (was_past <= 0.0 or past < 24.0):
 			_touch_down(plate)
-		elif (hero_at.y - plate) * side > 70.0:
+		elif past > 70.0:
 			_fail()
 	if not on_plate or hole.is_empty():
 		return
