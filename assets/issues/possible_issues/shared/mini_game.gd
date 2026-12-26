@@ -336,6 +336,7 @@ func _paint() -> void:
 
 func paint_sky() -> void:
 	_canvas.draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
+	DrawnSky.draw_dust(_canvas, size, Vector2(-view_x * 0.05, 0))
 	DrawnSky.draw_stars(_canvas, size, Vector2(-view_x * 0.12, 0))
 	paint_paths()
 

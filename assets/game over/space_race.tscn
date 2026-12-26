@@ -164,6 +164,7 @@ VScrollBar/styles/scroll = SubResource("track")
 script = ExtResource("race")
 
 [node name="Leaderboard" type="Control" parent="."]
+visibility_layer = 2
 layout_mode = 3
 anchors_preset = 0
 offset_right = 2490.0

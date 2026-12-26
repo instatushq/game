@@ -402,6 +402,7 @@ func paint_sky() -> void:
 	_sky.material.set_shader_parameter("turn", turn)
 	_sky.material.set_shader_parameter("whirls", places)
 	_sky.material.set_shader_parameter("whirl_turns", turns)
+	DrawnSky.draw_dust(_canvas, size, Vector2.ZERO)
 	for star in stars:
 		var at: Vector2 = (_middle() + Vector2.from_angle(star.angle + turn * 0.35) * star.far * size.length() / 2.0).floor()
 		DrawnSky.draw_star(_canvas, star.look, at)

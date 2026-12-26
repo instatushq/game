@@ -7,6 +7,8 @@ const LEAST_WIDTH: float = 511.0
 const PIXELS_PER_UNIT: float = 3.75
 const STAR_SPEED: float = 2.0
 const LIST_AREA := Rect2(28, 20, 284, 353)
+const DUST_FROM: float = 312.0
+const DUST_FADE: float = 130.0
 
 const MOON := preload("res://assets/internal ship/moon.png")
 const MOON_PLACE := Vector2(588, 58)
@@ -76,6 +78,7 @@ func _fit_screen() -> void:
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * unit)
 	draw_rect(Rect2(Vector2.ZERO, view), Color.BLACK)
+	_draw_dust()
 	DrawnSky.draw_stars(self, view, Vector2(0, clock * STAR_SPEED))
 	draw_texture(paths, moon - paths.get_size() / 2.0)
 	draw_texture(MOON, moon - MOON.get_size() / 2.0)
@@ -86,6 +89,13 @@ func _draw() -> void:
 		_draw_rocket(ink, i)
 	if has_new_score:
 		_draw_you(ink)
+
+func _draw_dust() -> void:
+	DrawnSky.draw_dust(self, view, Vector2(0, clock * STAR_SPEED * DrawnSky.DUST_SPEED))
+	var from := start.x + DUST_FROM
+	draw_rect(Rect2(0, 0, from, view.y), Color.BLACK)
+	var corners := PackedVector2Array([Vector2(from, 0), Vector2(from + DUST_FADE, 0), Vector2(from + DUST_FADE, view.y), Vector2(from, view.y)])
+	draw_polygon(corners, PackedColorArray([Color.BLACK, Color(Color.BLACK, 0), Color(Color.BLACK, 0), Color.BLACK]))
 
 func _place_on(path: float, degrees: float) -> Vector2:
 	return (moon + Vector2.from_angle(deg_to_rad(degrees)) * path).round()

@@ -1,0 +1,43 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://assets/post processing/glow.gd" id="1_glow"]
+[ext_resource type="Shader" path="res://assets/post processing/glow_bright.gdshader" id="2_bright"]
+[ext_resource type="Shader" path="res://assets/post processing/glow_spread.gdshader" id="3_spread"]
+[ext_resource type="Shader" path="res://assets/post processing/glow_light.gdshader" id="4_light"]
+
+[sub_resource type="ShaderMaterial" id="Bright"]
+shader = ExtResource("2_bright")
+
+[sub_resource type="ShaderMaterial" id="Spread"]
+shader = ExtResource("3_spread")
+
+[sub_resource type="ShaderMaterial" id="Light"]
+shader = ExtResource("4_light")
+
+[node name="Glow" type="CanvasLayer"]
+process_priority = 1000
+layer = 0
+script = ExtResource("1_glow")
+
+[node name="Picture" type="SubViewport" parent="."]
+disable_3d = true
+canvas_cull_mask = 1
+canvas_item_default_texture_filter = 0
+render_target_update_mode = 4
+
+[node name="Bright" type="CanvasLayer" parent="Picture"]
+
+[node name="Rect" type="ColorRect" parent="Picture/Bright"]
+material = SubResource("Bright")
+mouse_filter = 2
+
+[node name="Spread" type="CanvasLayer" parent="Picture"]
+layer = 2
+
+[node name="Rect" type="ColorRect" parent="Picture/Spread"]
+material = SubResource("Spread")
+mouse_filter = 2
+
+[node name="Light" type="ColorRect" parent="."]
+material = SubResource("Light")
+mouse_filter = 2

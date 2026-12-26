@@ -8,6 +8,8 @@ const STAR_COLORS: Array[Color] = [Color("394c62"), Color("626d83"), Color("0a4c
 const LINE := Color("394c62")
 const MARK := Color("a4c2cd")
 const DASH: float = 4.0
+const DUST := preload("res://assets/environment/space_dust.png")
+const DUST_SPEED: float = 0.4
 
 @export var picture: Texture2D
 @export var picture_place := Vector2(655, 190)
@@ -33,8 +35,17 @@ func _draw() -> void:
 	var view := get_viewport_rect().size / unit
 	var drift := (to_screen.origin / unit * camera_follow).round()
 	draw_rect(Rect2(Vector2.ZERO, view), Color.BLACK)
-	draw_stars(self, view, drift + Vector2(0, clock * star_speed))
+	var stars_drift := drift + Vector2(0, clock * star_speed)
+	draw_dust(self, view, stars_drift * DUST_SPEED)
+	draw_stars(self, view, stars_drift)
 	draw_texture(picture, picture_place + drift - picture.get_size() / 2.0)
+
+static func draw_dust(canvas: CanvasItem, view: Vector2, drift: Vector2) -> void:
+	var tile := DUST.get_size()
+	var first := drift.floor().posmodv(tile) - tile
+	for x in range(int(first.x), int(view.x), int(tile.x)):
+		for y in range(int(first.y), int(view.y), int(tile.y)):
+			canvas.draw_texture(DUST, Vector2(x, y))
 
 static func draw_stars(canvas: CanvasItem, view: Vector2, drift: Vector2) -> void:
 	for i in STAR_COUNT:
