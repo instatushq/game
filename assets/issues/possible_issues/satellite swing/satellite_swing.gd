@@ -20,6 +20,13 @@ const HOOK := Vector2(0, 23)
 const HAND := Vector2(4, -16)
 const CLEAN_SWINGS: int = 5
 const SHORTEST_SWING: float = 0.2
+const THROW_TIME: float = 0.09
+const SLACK: float = 1.05
+const STIFFNESS: float = 250.0
+const BOUNCE_LOSS: float = 9.0
+const MOST_STRETCH: float = 1.16
+const LET_GO_PUSH: float = 62.0
+const MOST_LEAN: float = 0.75
 
 @export var barrel_power: int = 4
 
@@ -34,6 +41,10 @@ var last_hook: Vector2
 var furthest_swing: float = -INF
 var rope: float = 0.0
 var rope_time: float = 0.0
+var thrown_for: float = 0.0
+var lean: float = 0.0
+var swing_rope: SwingRope
+var old_ropes: Array[SwingRope] = []
 var hanging_after_fall: bool = false
 var caught_for: float = 0.0
 var swings: int = 0
@@ -60,6 +71,10 @@ func idle(delta: float) -> void:
 	_move_satellites(delta)
 	hero_at.y = 214 + roundf(sin(clock * 2.5) * 3.0)
 
+func advance(delta: float) -> void:
+	super(delta)
+	_move_ropes(delta)
+
 func on_press() -> void:
 	if hanging_after_fall:
 		hanging_after_fall = false
@@ -74,21 +89,44 @@ func on_press() -> void:
 	hooked = true
 	hook_at = next
 	last_hook = next
-	rope = hero_at.distance_to(next)
 	rope_time = 0.0
+	_throw_rope()
 	sound("move", 1.3, -4.0)
 
 func on_release() -> void:
 	if not hooked or hanging_after_fall:
 		return
-	hooked = false
+	_drop_rope()
 	if rope_time < SHORTEST_SWING:
 		return
-	speed.x += 24.0
 	if speed.y < 0:
-		speed.y -= 54.0
+		speed += speed.normalized() * LET_GO_PUSH
 	sound("move", 0.9, -8.0)
 	_count_swing()
+
+func _throw_rope() -> void:
+	thrown_for = 0.0
+	swing_rope = SwingRope.new(_hand(), _rope_top())
+
+func _catch_rope() -> void:
+	rope = maxf(ROPE_MIN, hero_at.distance_to(hook_at) * SLACK)
+
+func _drop_rope() -> void:
+	hooked = false
+	if swing_rope == null:
+		return
+	swing_rope.let_go()
+	old_ropes.append(swing_rope)
+	swing_rope = null
+
+func _is_rope_flying() -> bool:
+	return thrown_for < THROW_TIME
+
+func _rope_top() -> Vector2:
+	return _drawn_at(hook_at) + HOOK
+
+func _hand() -> Vector2:
+	return hero_at + HAND.rotated(lean)
 
 func _count_swing() -> void:
 	if last_hook.x <= furthest_swing:
@@ -104,6 +142,7 @@ func play(delta: float) -> void:
 		on_press()
 	for i in 4:
 		_swing(delta / 4.0)
+	_lean(delta)
 	caught_for = maxf(0.0, caught_for - delta)
 	if hanging_after_fall and hero_at.x > hook_at.x + 62 and speed.y < 0:
 		_let_swing_on()
@@ -127,16 +166,42 @@ func _swing(step: float) -> void:
 	hero_at += speed * step
 	if not hooked:
 		return
+	if _is_rope_flying():
+		thrown_for += step
+		if not _is_rope_flying():
+			_catch_rope()
+		return
 	rope_time += step
 	rope = maxf(ROPE_MIN, rope - 46.0 * step)
 	var away := (hero_at - hook_at).normalized()
-	if hero_at.distance_to(hook_at) <= rope:
+	var stretch := hero_at.distance_to(hook_at) - rope
+	if stretch <= 0.0:
 		return
-	hero_at = hook_at + away * rope
-	var outward := speed.dot(away)
-	if outward > 0:
-		speed -= away * outward
+	speed -= away * stretch * STIFFNESS * step
+	speed -= away * speed.dot(away) * minf(1.0, BOUNCE_LOSS * step)
+	if stretch > rope * (MOST_STRETCH - 1.0):
+		hero_at = hook_at + away * rope * MOST_STRETCH
+		speed -= away * maxf(0.0, speed.dot(away))
 	speed += speed.normalized() * 215.0 * step
+
+## His body follows the rope, and rights itself in the air.
+func _lean(delta: float) -> void:
+	var wanted := clampf(speed.x / TOP_SPEED * 0.35, -0.3, 0.35)
+	if hooked and not _is_rope_flying():
+		wanted = clampf((hook_at - hero_at).angle() + PI / 2.0, -MOST_LEAN, MOST_LEAN)
+	lean = lerpf(lean, wanted, minf(1.0, delta * 12.0))
+
+func _move_ropes(delta: float) -> void:
+	for old in old_ropes:
+		old.fall(delta, old.top)
+	old_ropes = old_ropes.filter(func(old): return not old.is_gone())
+	if swing_rope == null:
+		return
+	if phase == Phase.PLAYING and _is_rope_flying():
+		swing_rope.fly(_hand(), _rope_top(), thrown_for / THROW_TIME)
+		return
+	var slack := rope - hero_at.distance_to(hook_at) if phase == Phase.PLAYING else 6.0
+	swing_rope.hang(delta, _rope_top(), _hand(), slack)
 
 func _follow(delta: float) -> void:
 	var wanted := hero_at.x - size.x * 0.36 + speed.x * 0.08
@@ -161,7 +226,7 @@ func _touch_barrels() -> void:
 		if barrel.red and safe_for > 0.0:
 			continue
 		barrel.gone = true
-		hooked = false
+		_drop_rope()
 		hanging_after_fall = false
 		if barrel.red:
 			explosion(barrel.at)
@@ -189,7 +254,7 @@ func _catch_fall() -> void:
 
 func _let_swing_on() -> void:
 	hanging_after_fall = false
-	hooked = false
+	_drop_rope()
 	speed = Vector2(maxf(speed.x, 190.0), -250.0)
 	sound("move", 0.9, -8.0)
 
@@ -199,6 +264,8 @@ func _hang_from(satellite: Vector2) -> void:
 	rope = hero_at.distance_to(hook_at)
 	speed = Vector2(250, 0)
 	hooked = true
+	_throw_rope()
+	thrown_for = THROW_TIME
 	holding = false
 	hanging_after_fall = true
 	ghosts.clear()
@@ -269,6 +336,8 @@ func on_good_finish() -> void:
 		hook_at = closest
 	hero_at = Vector2(hook_at.x + 60, clampf(hook_at.y + 144, 180, 230))
 	view_x = hero_at.x - size.x * 0.5
+	lean = 0.0
+	_throw_rope()
 	celebrate(hero_at)
 
 func result_words() -> String:
@@ -336,10 +405,10 @@ func _paint_barrel(barrel: Dictionary) -> void:
 func _paint_hero(done: bool) -> void:
 	if done:
 		glow(hero_at, 90, TEAL, 0.45)
-		cable(_drawn_at(hook_at) + HOOK, hero_at + Vector2(2, -22))
+		_paint_rope(swing_rope)
 		hero("up", 4, hero_at)
 		return
-	var tilt := clampf(speed.x / TOP_SPEED * 0.35, -0.3, 0.35)
+	var tilt := lean
 	var pose := "mid"
 	var frame := 4 if hooked else 5
 	if phase == Phase.READY:
@@ -349,14 +418,25 @@ func _paint_hero(done: bool) -> void:
 	elif hurt_for > 0.0 or (not hooked and speed.y > 260):
 		pose = "halt"
 		frame = 2
+	for old in old_ropes:
+		_paint_rope(old)
 	for i in range(ghosts.size() - 1, 0, -2):
 		hero_shadow(pose, frame, ghosts[i], tilt, false, Color(TEAL, 0.24 - 0.02 * i))
 	if hooked:
-		cable(_drawn_at(hook_at) + HOOK, hero_at + HAND)
+		_paint_rope(swing_rope)
 	glow(hero_at, 46, Color("ff4d4f") if hurt_for > 0.0 else TEAL, 0.3)
 	hero(pose, frame, hero_at, tilt, false, 0.85 if safe_for > 0.0 else 1.0)
 	if safe_for > 0.0:
 		dashed_circle(hero_at + Vector2(3, 6), 42)
+
+func _paint_rope(shown: SwingRope) -> void:
+	var points := PackedVector2Array()
+	for point in shown.points:
+		points.append(to_screen(point).round())
+	var strength := shown.strength()
+	_canvas.draw_polyline(points, Color(0.1, 0.56, 0.58, 0.35 * strength), 5.0)
+	_canvas.draw_polyline(points, Color(TEAL, strength), 3.0)
+	_canvas.draw_polyline(points, Color(0.92, 1, 0.98, strength), 1.0)
 
 func _paint_wall() -> void:
 	var edge := wall_x - view_x

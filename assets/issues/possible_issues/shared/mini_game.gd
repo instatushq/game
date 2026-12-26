@@ -88,6 +88,7 @@ var bonus_for: float = 0.0
 var bonus_top: float = 40.0
 var good_round: float = 2.0
 var holding: bool = false
+var effects_volume: float = 0.0
 var broken_rock: Texture2D = ROCK_PIECES
 var pointer: Vector2 = Vector2.ZERO
 
@@ -273,7 +274,7 @@ func sound(sound_name: String, pitch: float = 1.0, volume: float = 0.0) -> void:
 			continue
 		player.stream = SOUNDS[sound_name]
 		player.pitch_scale = pitch
-		player.volume_db = volume
+		player.volume_db = volume + effects_volume
 		player.play()
 		return
 
@@ -409,13 +410,6 @@ func dashed_circle(at: Vector2, radius: float, color: Color = Color(LIGHT_TEAL, 
 	for i in 24:
 		var start := i * TAU / 24.0 + clock
 		_canvas.draw_arc(to_screen(at), radius, start, start + TAU / 44.0, 5, color, 1.0)
-
-func cable(from: Vector2, to: Vector2, strength: float = 1.0) -> void:
-	var start := to_screen(from).round()
-	var end := to_screen(to).round()
-	_canvas.draw_line(start, end, Color(0.1, 0.56, 0.58, 0.35 * strength), 5.0)
-	_canvas.draw_line(start, end, Color(TEAL, strength), 3.0)
-	_canvas.draw_line(start, end, Color(0.92, 1, 0.98, strength), 1.0)
 
 func hint(at: Vector2, rows: Array) -> void:
 	var start := to_screen(at).round()
