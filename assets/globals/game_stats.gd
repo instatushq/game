@@ -1,7 +1,9 @@
 class_name GameStats extends Node2D
 
 const RUNS_ADDRESS: String = "https://api.instatus.com/game/runs"
-const RETRY_DELAY: float = 10.0
+## All the tries fit in the first 45 seconds, so the server's clock never falls far behind the game.
+const REQUEST_TIMEOUT: float = 8.0
+const RETRY_DELAY: float = 4.0
 const MOST_TRIES: int = 4
 const CHECK_IN_DELAY: float = 30.0
 
@@ -16,6 +18,8 @@ var _check_in_request := HTTPRequest.new()
 var _check_in := Timer.new()
 
 func _ready() -> void:
+	_request.timeout = REQUEST_TIMEOUT
+	_check_in_request.timeout = REQUEST_TIMEOUT
 	_retry.one_shot = true
 	_retry.timeout.connect(_ask_for_run)
 	_request.request_completed.connect(_on_run_answered)
