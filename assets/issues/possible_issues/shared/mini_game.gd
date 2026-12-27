@@ -116,6 +116,7 @@ func _ready() -> void:
 	_add_palette()
 
 	_font = FONT.duplicate()
+	_font.clear_cache()
 	_font.antialiasing = TextServer.FONT_ANTIALIASING_NONE
 	_font.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
 
