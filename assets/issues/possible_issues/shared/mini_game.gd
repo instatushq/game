@@ -9,18 +9,25 @@ const LIGHT_TEAL := Color("a9f5dc")
 const FLAME := [Color("ffe2a0"), Color("ffb547"), Color("ff4d4f")]
 const ICE := [Color("f7f8f8"), Color("36b5f5"), Color("a9f5dc")]
 
+const HURT_TINT := Color(1, 0.3, 0.31, 0.18)
+
 const HERO := {
 	"mid": preload("res://assets/astronaut/sprites/mid flight.png"),
 	"halt": preload("res://assets/astronaut/sprites/halting.png"),
 	"idle": preload("res://assets/astronaut/sprites/idle anim.png"),
-	"up": preload("res://assets/astronaut/sprites/up.png"),
 }
 const HERO_FLAT := {
 	"mid": preload("res://assets/issues/possible_issues/shared/sprites/astronaut_mid_flat.png"),
 	"halt": preload("res://assets/issues/possible_issues/shared/sprites/astronaut_halt_flat.png"),
 	"idle": preload("res://assets/issues/possible_issues/shared/sprites/astronaut_idle_flat.png"),
-	"up": preload("res://assets/issues/possible_issues/shared/sprites/astronaut_up_flat.png"),
 }
+const MOVES := preload("res://assets/issues/possible_issues/shared/sprites/astronaut_moves.png")
+const MOVES_FLAT := preload("res://assets/issues/possible_issues/shared/sprites/astronaut_moves_flat.png")
+const MOVE_ROWS := {"swing": 0, "dash": 1, "pull": 2, "magnet": 3, "surf": 4, "hit": 5, "win": 6}
+const MOVE_CELL := Vector2(84, 84)
+const MOVE_OFFSET := Vector2(-45, -35)
+const MOVE_FRAMES: int = 4
+const MOVE_PACE: float = 8.0
 const GLOWS := {
 	24: preload("res://assets/HUD/glows/glow_24.png"),
 	46: preload("res://assets/HUD/glows/glow_46.png"),
@@ -43,9 +50,9 @@ const EXPLOSION := preload("res://assets/issues/possible_issues/barrel invader/b
 const NUKE_EXPLOSION := preload("res://assets/issues/possible_issues/barrel invader/barrels/nuke explosion.png")
 const PLUS := preload("res://assets/HUD/health sign.png")
 const MINUS := preload("res://assets/HUD/health decline sign.png")
-const PALETTE := preload("res://assets/issues/possible_issues/shared/palette.gdshader")
 const MOUSE := preload("res://assets/issues/possible_issues/shared/sprites/mouse.png")
 const FONT := preload("res://fonts/munro-small.ttf")
+const FONT_PIXELS: int = 10
 
 const SOUNDS := {
 	"smash": preload("res://assets/issues/possible_issues/tempest/assets/sfx/sfx_enemy_destroyed.wav"),
@@ -62,10 +69,11 @@ enum Phase { WAITING, READY, PLAYING, FINISHED, CLOSED }
 
 @export var duration: float = 45.0
 @export var mistake_cost: int = 4
-@export var paths := Vector3(260, 350, 450)
-@export var path_marks := Vector2(3.9, 3.55)
-@export var paths_center := Vector2(36, 470)
-@export var paths_on_right := true
+## From the furthest to the nearest.
+@export var backdrop: Array[Texture2D] = []
+@export var backdrop_speed: float = Place.NEAR_SPEED
+@export var mote_color := Color("a9f5dc")
+@export var mote_wind := Vector2(-6, 5)
 
 @onready var issue: Issue = get_parent()
 @onready var countdown: IssueCountdown = $"../Countdown"
@@ -87,6 +95,7 @@ var mistakes: int = 0
 var bonus_for: float = 0.0
 var bonus_top: float = 40.0
 var good_round: float = 2.0
+var first_press_only_starts: bool = false
 var holding: bool = false
 var effects_volume: float = 0.0
 var broken_rock: Texture2D = ROCK_PIECES
@@ -95,8 +104,6 @@ var pointer: Vector2 = Vector2.ZERO
 var _viewport := SubViewport.new()
 var _canvas := Node2D.new()
 var _picture := Sprite2D.new()
-var _palette := ColorRect.new()
-var _paths: Texture2D
 var _font: FontFile
 var _players: Array[AudioStreamPlayer] = []
 var _sparks: Array[Dictionary] = []
@@ -113,7 +120,6 @@ func _ready() -> void:
 	_picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(_picture)
 	_canvas.draw.connect(_paint)
-	_add_palette()
 
 	_font = FONT.duplicate()
 	_font.clear_cache()
@@ -126,16 +132,11 @@ func _ready() -> void:
 		add_child(player)
 		_players.append(player)
 
-	level = DifficultyManager.current_difficulty
+	level = issue.level()
 	issue.issue_opened.connect(_open)
 	issue.issue_closed.connect(_close)
 	countdown.issue_countdown_finished.connect(_finish)
 	set_process(false)
-
-func _add_palette() -> void:
-	_palette.material = ShaderMaterial.new()
-	_palette.material.shader = PALETTE
-	_viewport.add_child(_palette)
 
 func _open() -> void:
 	if issue.game_manager:
@@ -177,7 +178,6 @@ func _fit_screen() -> void:
 	var zoom := window.y / SCREEN_HEIGHT
 	size = Vector2(ceilf(window.x / zoom), SCREEN_HEIGHT)
 	_viewport.size = Vector2i(size)
-	_palette.size = size
 	_picture.scale = Vector2(zoom, zoom)
 
 func _read_mouse() -> void:
@@ -227,8 +227,10 @@ func begin() -> void:
 
 func press() -> void:
 	holding = true
+	var was_waiting := phase == Phase.READY
 	begin()
-	on_press()
+	if not (was_waiting and first_press_only_starts):
+		on_press()
 
 func release() -> void:
 	if not holding:
@@ -263,11 +265,13 @@ func mistake(at: Vector2, protection: float = 1.6) -> void:
 	safe_for = protection
 	hurt_for = 0.35
 	shake = 1.0
-	power_lost += mistake_cost
 	mistakes += 1
+	sound("hurt")
+	if issue.spend_fuse(to_screen(at) - Vector2(0, 44)):
+		return
+	power_lost += mistake_cost
 	issue.take_power(mistake_cost)
 	_signs.append({"texture": MINUS, "at": at + Vector2(-42, -40), "age": 0.0})
-	sound("hurt")
 
 func sound(sound_name: String, pitch: float = 1.0, volume: float = 0.0) -> void:
 	for player in _players:
@@ -283,6 +287,8 @@ func by_level(values: Array) -> Variant:
 	return values[level]
 
 func nudge() -> Vector2:
+	if Calm.is_on:
+		return Vector2.ZERO
 	return Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 14.0
 
 func setup() -> void: pass
@@ -333,22 +339,14 @@ func _move_effects(delta: float) -> void:
 	_signs = _signs.filter(func(mark): return mark.age < 0.8)
 
 func _paint() -> void:
+	if phase == Phase.WAITING:
+		return
 	paint_sky()
 	paint()
 
 func paint_sky() -> void:
-	_canvas.draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
-	DrawnSky.draw_dust(_canvas, size, Vector2(-view_x * 0.05, 0))
-	DrawnSky.draw_stars(_canvas, size, Vector2(-view_x * 0.12, 0))
-	paint_paths()
-
-func paint_paths() -> void:
-	if not _paths:
-		_paths = DrawnSky.draw_paths(paths, path_marks)
-	var half := _paths.get_size() / 2.0
-	var center_x := paths_center.x + (size.x if paths_on_right else 0.0) - view_x * 0.06
-	var left := fposmod(center_x + half.x, size.x + half.x * 2.0) - half.x * 2.0
-	_canvas.draw_texture(_paths, Vector2(left, paths_center.y - half.y).round())
+	Place.draw(_canvas, size, backdrop, view_x, backdrop_speed)
+	Place.draw_motes(_canvas, size, clock, view_x, mote_color, mote_wind)
 
 func paint_effects() -> void:
 	for burst in _bursts:
@@ -381,14 +379,30 @@ func glow(at: Vector2, radius: int, color: Color, strength: float) -> void:
 func hero(pose: String, frame: int, at: Vector2, turn: float = 0.0, flip: bool = false, alpha: float = 1.0) -> void:
 	_hero_cell(HERO[pose], frame, at, turn, flip, Color(1, 1, 1, alpha))
 	if hurt_for > 0.0:
-		_hero_cell(HERO_FLAT[pose], frame, at, turn, flip, Color(1, 0.3, 0.31, 0.18))
+		_hero_cell(HERO_FLAT[pose], frame, at, turn, flip, HURT_TINT)
 
 func hero_shadow(pose: String, frame: int, at: Vector2, turn: float, flip: bool, color: Color) -> void:
 	_hero_cell(HERO_FLAT[pose], frame, at, turn, flip, color)
 
+## A move that keeps going, such as swinging or walking.
+func hero_move(move: String, at: Vector2, turn: float = 0.0, flip: bool = false, alpha: float = 1.0) -> void:
+	_move_cell(MOVES, move, at, turn, flip, Color(1, 1, 1, alpha))
+	if hurt_for > 0.0:
+		_move_cell(MOVES_FLAT, move, at, turn, flip, HURT_TINT)
+
+func hero_move_shadow(move: String, at: Vector2, turn: float, flip: bool, color: Color) -> void:
+	_move_cell(MOVES_FLAT, move, at, turn, flip, color)
+
+func _move_cell(texture: Texture2D, move: String, at: Vector2, turn: float, flip: bool, tint: Color) -> void:
+	var cell := Vector2(int(clock * MOVE_PACE) % MOVE_FRAMES, MOVE_ROWS[move]) * MOVE_CELL
+	_draw_hero(texture, Rect2(MOVE_OFFSET, MOVE_CELL), Rect2(cell, MOVE_CELL), at, turn, flip, tint)
+
 func _hero_cell(texture: Texture2D, frame: int, at: Vector2, turn: float, flip: bool, tint: Color) -> void:
+	_draw_hero(texture, Rect2(HERO_OFFSET, CELL), Rect2(Vector2(frame * CELL.x, 0), CELL), at, turn, flip, tint)
+
+func _draw_hero(texture: Texture2D, place: Rect2, cell: Rect2, at: Vector2, turn: float, flip: bool, tint: Color) -> void:
 	_canvas.draw_set_transform(to_screen(at).round(), turn, Vector2(-1 if flip else 1, 1))
-	_canvas.draw_texture_rect_region(texture, Rect2(HERO_OFFSET, CELL), Rect2(Vector2(frame * CELL.x, 0), CELL), tint)
+	_canvas.draw_texture_rect_region(texture, place, cell, tint)
 	_canvas.draw_set_transform(Vector2.ZERO)
 
 func rock(kind: int, at: Vector2, turn: float) -> void:
@@ -423,13 +437,13 @@ func hint(at: Vector2, rows: Array) -> void:
 
 func words(text: String, at: Vector2, color: Color, centered: bool = false, zoom: int = 2) -> void:
 	var left := at
+	var font_size := FONT_PIXELS * zoom
 	if centered:
-		left.x -= _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x * zoom / 2.0
-	_canvas.draw_set_transform(left.round(), 0.0, Vector2(zoom, zoom))
+		left.x -= _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x / 2.0
+	left = left.round()
 	for offset in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
-		_canvas.draw_string(_font, offset, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("070918"))
-	_canvas.draw_string(_font, Vector2.ZERO, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, color)
-	_canvas.draw_set_transform(Vector2.ZERO)
+		_canvas.draw_string(_font, left + offset * zoom, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color("070918"))
+	_canvas.draw_string(_font, left, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 func below_hero(at: Vector2) -> Vector2:
 	var place := to_screen(at) + Vector2(0, 84)

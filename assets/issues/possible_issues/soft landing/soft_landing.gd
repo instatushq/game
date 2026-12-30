@@ -7,7 +7,6 @@ const SOFT: float = 105.0
 const SOFTEST: float = 55.0
 const FEET: float = 26.0
 const TOP: float = 26.0
-const CRATER_GAP: float = 74.0
 
 var ship_at: Vector2
 var speed: Vector2
@@ -15,6 +14,7 @@ var lean: float = 0.0
 var start_x: float = 0.0
 var rest: float = 0.0
 var ground := PackedVector2Array()
+var snow := SnowyGround.new()
 var pads: Array[Dictionary] = []
 var gems: Array[Dictionary] = []
 var fires: Array[Dictionary] = []
@@ -51,10 +51,7 @@ func _add_ahead() -> void:
 		pads.append({"x": from.x + gap + half, "y": height, "half": half, "gold": is_gold, "done": false})
 
 func _ground_y(x: float) -> float:
-	for i in range(ground.size() - 1, 0, -1):
-		if x >= ground[i - 1].x:
-			return lerpf(ground[i - 1].y, ground[i].y, clampf(inverse_lerp(ground[i - 1].x, ground[i].x, x), 0.0, 1.0))
-	return ground[0].y
+	return SnowyGround.height_at(ground, x)
 
 func play(delta: float) -> void:
 	_follow(delta)
@@ -169,24 +166,13 @@ func paint() -> void:
 		hint(Vector2(minf(ship_at.x - 30, size.x - HINT_WIDTH), 52), [[true, "Hold to fly"], [false, "Mouse to lean"]])
 
 func _paint_ground() -> void:
-	var line := PackedVector2Array()
-	for point in ground:
-		line.append(to_screen(point))
-	for i in line.size() - 1:
-		if line[i + 1].x < -10 or line[i].x > size.x + 10:
-			continue
-		var shape := PackedVector2Array([line[i], line[i + 1], Vector2(line[i + 1].x, size.y + 4), Vector2(line[i].x, size.y + 4)])
-		_canvas.draw_colored_polygon(shape, NAVY)
-		_canvas.draw_line(line[i] + Vector2(0, 16), line[i + 1] + Vector2(0, 16), Color("173a78"), 1.0)
-		_canvas.draw_line(line[i], line[i + 1], Color("0a4ca0"), 5.0)
-		_canvas.draw_line(line[i], line[i + 1], EDGE, 2.0)
-	_paint_craters()
+	snow.draw(_canvas, size, view_x, ground)
 	var is_next := true
 	for pad in pads:
 		var middle := to_screen(Vector2(pad.x, pad.y))
 		var color: Color = GOLD if pad.gold else TEAL
 		if pad.done:
-			color = Color("394c62")
+			color = Color("3a48c0")
 		else:
 			glow(Vector2(pad.x, pad.y), 62, color, 0.4)
 		_canvas.draw_rect(Rect2((middle - Vector2(pad.half, 3)).round(), Vector2(pad.half * 2.0, 6)), color)
@@ -197,15 +183,6 @@ func _paint_ground() -> void:
 				_canvas.draw_polyline([Vector2(middle.x - 7, y - 5), Vector2(middle.x, y), Vector2(middle.x + 7, y - 5)], Color(color, 0.8), 2.0)
 			if middle.x > size.x - 20:
 				_canvas.draw_polyline([Vector2(size.x - 20, 180), Vector2(size.x - 12, 187), Vector2(size.x - 20, 194)], color, 2.0)
-
-func _paint_craters() -> void:
-	var first := int(view_x / CRATER_GAP) - 1
-	for i in range(first, first + int(size.x / CRATER_GAP) + 3):
-		var x := i * CRATER_GAP + 23.0 * sin(i * 5.3)
-		var radius := 7.0 + 4.0 * sin(i * 2.7)
-		var middle := to_screen(Vector2(x, _ground_y(x) + 42.0 + 12.0 * sin(i * 3.9)))
-		_canvas.draw_circle(middle, radius, Color("081334"))
-		_canvas.draw_arc(middle, radius, 0.3, PI - 0.3, 16, Color("235aa6"), 1.0)
 
 func _paint_ship() -> void:
 	var is_fast := speed.y > SOFT and _ground_y(ship_at.x) - ship_at.y < 130.0

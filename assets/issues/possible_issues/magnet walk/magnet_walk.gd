@@ -1,5 +1,11 @@
 extends MovingGame
 
+const PLATE_DARK := Color("120a3c")
+const PLATE := Color("22146a")
+const PLATE_LIGHT := Color("3c2894")
+const PLATE_GLOW := Color("8a54d8")
+const PLATE_EDGE := Color("ffb8dc")
+
 enum Part {STEADY, ZIGZAG, ROLLERS, SWINGING, PADS, LOOSE, RUSH}
 enum Trap {GAP, SPIKES, LOOSE}
 
@@ -363,27 +369,40 @@ func _paint_plate(from: float, to: float, which: int, y: float) -> void:
 		return
 	var depth := size.y - FLOOR if which > 0 else CEILING
 	var place := Rect2(roundf(from - view_x), y if which > 0 else 0.0, roundf(to - from), depth)
-	_canvas.draw_rect(place, NAVY)
-	_canvas.draw_rect(Rect2(place.position.x, y - (0 if which > 0 else 3), place.size.x, 3), EDGE)
-	_canvas.draw_rect(Rect2(place.position.x, y + (3 if which > 0 else -5), place.size.x, 2), Color("0a4ca0"))
-	var seam := ceilf(from / 48.0) * 48.0
+	_canvas.draw_rect(place, PLATE_DARK)
+	var seam := floorf(from / 48.0) * 48.0
 	while seam < to:
-		_canvas.draw_rect(Rect2(roundf(seam - view_x), place.position.y + (6 if which > 0 else 0), 1, depth - 6), Color("173a78"))
+		_paint_panel(seam, from, to, which, y, depth)
 		seam += 48.0
+	_canvas.draw_rect(Rect2(place.position.x, y - (0 if which > 0 else 4), place.size.x, 4), PLATE_EDGE)
+	_canvas.draw_rect(Rect2(place.position.x, y + (4 if which > 0 else -7), place.size.x, 3), PLATE_GLOW)
+
+func _paint_panel(seam: float, from: float, to: float, which: int, y: float, depth: float) -> void:
+	var left := maxf(seam + 2.0, from)
+	var right := minf(seam + 46.0, to)
+	if right > left:
+		var top := y + 9.0 if which > 0 else 0.0
+		_canvas.draw_rect(Rect2(roundf(left - view_x), top, roundf(right - left), depth - 9.0), PLATE)
+		_canvas.draw_rect(Rect2(roundf(left - view_x), top if which > 0 else depth - 11.0, roundf(right - left), 2), PLATE_LIGHT)
+	var has_light := int(seam / 48.0) % 2 == 0 and seam + 30.0 < to and seam + 18.0 > from
+	if has_light:
+		var corner := Vector2(roundf(seam + 18.0 - view_x), y + 16.0 if which > 0 else depth - 28.0)
+		_canvas.draw_rect(Rect2(corner, Vector2(12, 12)), PLATE_DARK)
+		_canvas.draw_rect(Rect2(corner + Vector2(3, 3), Vector2(6, 6)), PLATE_GLOW)
 
 func _paint_loose(hole: Dictionary, which: int, y: float) -> void:
 	var drop: float = hole.fallen * hole.fallen * 900.0
 	if drop > 90.0:
 		return
 	var is_shaking: bool = hole.touched and hole.fallen == 0.0
-	var color := RED.lerp(GOLD, clampf(hole.left / 0.5, 0.0, 1.0)) if hole.touched else EDGE
+	var color := RED.lerp(GOLD, clampf(hole.left / 0.5, 0.0, 1.0)) if hole.touched else PLATE_EDGE
 	var x: float = hole.from + 2.0
 	while x < hole.to - 8.0:
 		var wide := minf(28.0, hole.to - x - 2.0)
 		var jump := sin(clock * 55.0 + x) * 1.5 if is_shaking else 0.0
 		var top := y + which * (drop * (1.0 + 0.4 * sin(x)) + jump)
 		var place := Rect2(roundf(x - view_x), roundf(top if which > 0 else top - 14.0), wide, 14)
-		_canvas.draw_rect(place, Color(NAVY.lightened(0.12), 1.0 - drop / 90.0))
+		_canvas.draw_rect(place, Color(PLATE, 1.0 - drop / 90.0))
 		_canvas.draw_rect(Rect2(place.position.x, roundf(top - (0 if which > 0 else 3)), wide, 3), Color(color, 1.0 - drop / 90.0))
 		x += 32.0
 
@@ -443,7 +462,7 @@ func _paint_spikes(hole: Dictionary, which: int, y: float) -> void:
 func _paint_hero() -> void:
 	if celebrating():
 		glow(hero_at, 90, TEAL, 0.45)
-		hero("up", 4, hero_at)
+		hero_move("win", hero_at)
 		return
 	if not on_plate and phase == Phase.PLAYING:
 		for i in range(trail.size() - 1, 0, -3):
@@ -453,8 +472,7 @@ func _paint_hero() -> void:
 	if phase == Phase.READY:
 		hero("idle", int(clock * 6.0) % 7, hero_at - Vector2(0, 6))
 	elif on_plate:
-		var hop := absf(sin(clock * 15.0)) * 5.0 * side
-		hero("mid", 5, hero_at - Vector2(0, hop), turn, is_flipped)
+		hero_move("hit" if hurt_for > 0.0 else "magnet", hero_at, turn, is_flipped)
 		if randf() < 0.35:
 			sparks(hero_at + Vector2(-10, side * FEET), 1, [EDGE, Color("cbdbfc")], 14)
 	else:

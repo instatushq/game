@@ -41,7 +41,7 @@ const HIGHEST_NOTE: int = 9
 
 func _ready() -> void:
 	z_index = 0
-	parent.on_game_started.connect(func(): is_game_started = true)
+	parent.on_game_started.connect(_on_game_started)
 	self_modulate = Color.WHITE
 	pressed.connect(_on_pressed)
 	timer.timeout.connect(_on_timer_timeout)
@@ -53,6 +53,8 @@ func _ready() -> void:
 	_add_astronaut()
 	_add_pop()
 
+func _on_game_started() -> void:
+	is_game_started = true
 	_start_random_timer()
 
 func _add_astronaut() -> void:
@@ -101,7 +103,7 @@ func set_active(active: bool) -> void:
 		_start_random_timer()
 
 func _on_pressed() -> void:
-	if not is_active or is_player_on_cooldown:
+	if not is_active or not is_game_started or is_player_on_cooldown:
 		return
 		
 	match current_state:

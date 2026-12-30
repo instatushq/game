@@ -1,18 +1,14 @@
 class_name InternalShip extends Node2D
 
-@onready var ship_sprite: AnimatedSprite2D = $AnimatedSprite2D
-@onready var ship_right_part: AnimatedSprite2D = $AnimatedSprite2D/RightPC
-@onready var ship_left_part: AnimatedSprite2D = $AnimatedSprite2D/LeftPC
-@onready var ship_center_part: Sprite2D = $AnimatedSprite2D/CenterPC
+@onready var picture: ShipPicture = $Picture
 @onready var broken_screens: Dictionary[StringName, Node2D] = {
-	&"Right": ship_right_part,
-	&"Left": ship_left_part,
-	&"Center": ship_center_part,
+	&"Right": $Picture/RightPC,
+	&"Left": $Picture/LeftPC,
+	&"Center": $Picture/CenterPC,
 }
-@onready var lit_ship: Sprite2D = $AnimatedSprite2D/LitShip
+@onready var lit_ship: Sprite2D = $Picture/LitShip
 @onready var issues: Issues = $Issues
 @onready var ship_health: ShipHealth = %InternalShip/Health
-@onready var animator: AnimationPlayer = $Animations
 @onready var game_manager: GameManager = %GameManager
 @onready var alarm_sound: AudioStreamPlayer2D = $Alarm
 @onready var engine_run: AudioStreamPlayer2D = $EngineRun
@@ -20,17 +16,19 @@ class_name InternalShip extends Node2D
 @onready var engine_fail: AudioStreamPlayer2D = $EngineFail
 @onready var cosmetic_asteroids: VisualHerd = $"Visual Herd"
 @onready var difficulty_manager: DifficultyOrganizer = DifficultyManager
-var has_played_broken_animation: bool = false
-var is_playing_revive_animation: bool = false
-var ship_broke_during_revival: bool = false
+var is_broken: bool = false
+var looks_broken: bool = false
+var is_changing: bool = false
 @export var ship_major_outage_health_amount: int = 50
-var queue_ship_status_change: bool = false
-var queued_ship_status_change_toggled: bool = false
 
 @onready var alarm_sound_volume: float = alarm_sound.volume_db
 @onready var engine_run_volume: float = engine_run.volume_db
 @onready var engine_running_volume: float = engine_running.volume_db
 @onready var engine_fail_volume: float = engine_fail.volume_db
+
+const LAST_LIGHTS: Array[float] = [0.72, 0.46, 0.24, 0.1]
+const LAST_LIGHT_STEP: float = 0.55
+var _going_out: Tween
 
 signal on_ship_breakdown
 signal on_ship_broken
@@ -45,12 +43,13 @@ func _ready() -> void:
 	issues.on_issue_segment_failed.connect(_on_issue_segment_failed)
 	issues.on_issue_aborted.connect(_on_issue_aborted)
 	if game_manager != null:
+		game_manager.on_close_issue.connect(_on_close_issue)
+		game_manager.on_death.connect(_go_out)
+		game_manager.game_track.came_home.connect(_welcome_back)
 		game_manager.on_solving_puzzle_changed.connect(func(solving: bool) -> void:
 			visible = not solving
 			_toggle_ship_parts_sound(not solving)
 		)
-	_hide_broken_screens()
-	ship_sprite.frame_changed.connect(_on_ship_frame_change)
 	if ship_health != null:
 		ship_health.on_health_change.connect(_on_health_change)
 	
@@ -65,14 +64,17 @@ func _on_asteroid_impacted() -> void:
 	await get_tree().create_timer(shaking_duration).timeout
 	game_manager.post_processing.shake(false)
 
-func _on_ship_frame_change() -> void:
-	ship_right_part.frame = ship_sprite.frame
-	ship_left_part.frame = ship_sprite.frame
-	
+## The last screens go dark one step at a time. Power that still comes in brings them back.
+func _go_out() -> void:
+	_going_out = create_tween()
+	for light in LAST_LIGHTS:
+		_going_out.tween_interval(LAST_LIGHT_STEP)
+		_going_out.tween_callback(func() -> void: modulate = Color(light, light, light))
 
-func _hide_broken_screens() -> void:
-	for screen in broken_screens.values():
-		screen.visible = false
+func _come_back() -> void:
+	_going_out.kill()
+	_going_out = null
+	modulate = Color.WHITE
 
 func _show_broken_screens() -> void:
 	for zone in issues.possible_zones:
@@ -82,7 +84,7 @@ func _on_issue_resolved(_zone: IssueArea2D, issue_instance: Issue) -> void:
 	ship_health.increase_health(issue_instance.earned_power())
 
 func _on_issue_aborted(_zone: IssueArea2D, _issue_instance: Issue) -> void:
-	ship_health.decrease_health(5)
+	ship_health.decrease_health(Issue.LEAVE_COST)
 
 func _on_issue_segment_success(_zone: IssueArea2D, issue_instance: Issue) -> void:
 	ship_health.increase_health(issue_instance.hp_revive_per_issue_segment)
@@ -90,86 +92,61 @@ func _on_issue_segment_success(_zone: IssueArea2D, issue_instance: Issue) -> voi
 func _on_issue_segment_failed(_zone: IssueArea2D, issue_instance: Issue) -> void:
 	ship_health.decrease_health(issue_instance.hp_loss_per_issue_segment_failed)
 
-func _on_animation_finish() -> void:
-	if ship_sprite.animation == "breakdown":
-		if is_playing_revive_animation:
-			if ship_broke_during_revival:
-				_toggle_major_outage(true)
-				ship_broke_during_revival = false
-			else:
-				ship_sprite.play("default")
-				on_ship_revived.emit()
-				if ship_health.health > ship_major_outage_health_amount:
-					_show_broken_screens()
-				else:
-					_hide_broken_screens()
+func _on_picture_went_dark() -> void:
+	is_changing = false
+	lit_ship.visible = true
+	on_ship_broken.emit()
+	_match_health()
 
-			is_playing_revive_animation = false
-			has_played_broken_animation = false
-		else:
-			_hide_broken_screens()
-			ship_sprite.play("broken")
-			lit_ship.visible = true
-			on_ship_broken.emit()
+func _on_picture_lit_up() -> void:
+	if not is_changing:
+		return
+	is_changing = false
+	on_ship_revived.emit()
+	_match_health()
 
-func _on_game_manager_solving_puzzle_changed(is_solving_puzzle: bool) -> void:
-	if queue_ship_status_change and not is_solving_puzzle:
-		_toggle_major_outage(queued_ship_status_change_toggled)
-		queue_ship_status_change = false
+func _on_game_manager_solving_puzzle_changed(_is_solving_puzzle: bool) -> void:
+	_match_health()
 
 func _on_issues_on_clear_issues(_zone: IssueArea2D, _issues_left: bool) -> void:
-	var is_ship_healthy = ship_health.health > ship_major_outage_health_amount and not has_played_broken_animation
-	if is_ship_healthy:
-		_show_broken_screens()
-	else:
-		_hide_broken_screens()
+	_show_broken_screens()
 
-func _on_animator_animation_finish(anim_name: StringName) -> void:
-	if anim_name == "breakdown":
-		animator.play("broken")
-		if not is_playing_revive_animation:
-			on_ship_broken.emit()
-
-func _on_issues_on_issue_generated(_zone: IssueArea2D, _issues_count: int) -> void:	
-	if not has_played_broken_animation:
-		_show_broken_screens()
+func _on_issues_on_issue_generated(_zone: IssueArea2D, _issues_count: int) -> void:
+	_show_broken_screens()
 
 func _on_health_change(_old_health: int, new_health: int) -> void:
-	if is_playing_revive_animation and new_health < ship_major_outage_health_amount:
-		ship_broke_during_revival = true
+	if new_health > 0 and _going_out:
+		_come_back()
+	if new_health != ship_major_outage_health_amount:
+		is_broken = new_health < ship_major_outage_health_amount
+	_match_health()
+
+## After a good fix the ship waits half dark, and lights up with the chord.
+func _on_close_issue(issue: Issue) -> void:
+	if issue.is_finished and issue.did_well and _is_steady():
+		picture.lit = ShipPicture.WAITING_PARTS
+
+func _welcome_back() -> void:
+	if _is_steady():
+		picture.light_up()
+
+func _is_steady() -> bool:
+	return not is_broken and not looks_broken and not is_changing
+
+## Waits until you are back in the ship and the last change is over.
+func _match_health() -> void:
+	if is_broken == looks_broken or is_changing or game_manager.is_solving_puzzle:
 		return
-
-	if new_health < ship_major_outage_health_amount and not has_played_broken_animation:
-		has_played_broken_animation = true
-		if game_manager.is_solving_puzzle:
-			queue_ship_status_change = true
-			queued_ship_status_change_toggled = true
-		else:
-			_toggle_major_outage(true)
-	
-	if new_health > ship_major_outage_health_amount and has_played_broken_animation:
-		if game_manager.is_solving_puzzle:
-			queue_ship_status_change = true
-			queued_ship_status_change_toggled = false
-		else:
-			_toggle_major_outage(false)
-
-func _toggle_major_outage(toggled: bool) -> void:
-	if toggled:
-		has_played_broken_animation = true
-		ship_sprite.play("breakdown")
-		animator.play("breakdown")
-		_hide_broken_screens()
+	is_changing = true
+	looks_broken = is_broken
+	_do_engine_sound_transition(not is_broken)
+	if is_broken:
+		picture.go_dark()
 		on_ship_breakdown.emit()
-		_do_engine_sound_transition(false)
-	else:
-		is_playing_revive_animation = true
-		lit_ship.visible = false
-		ship_sprite.play_backwards("breakdown")
-		animator.play("revive")
-		on_ship_reviving.emit()
-		_show_broken_screens()
-		_do_engine_sound_transition(true)
+		return
+	lit_ship.visible = false
+	picture.light_up()
+	on_ship_reviving.emit()
 
 func _do_engine_sound_transition(engine_state: bool) -> void:
 	if engine_state:

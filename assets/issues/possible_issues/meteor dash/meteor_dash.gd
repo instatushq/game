@@ -1,6 +1,7 @@
 extends MiniGame
 
 const YELLOW_BARREL := preload("res://assets/issues/possible_issues/barrel invader/barrels/nuke/nuke barrel.png")
+const DASHES: float = 3.0
 const DASH_SPEED: float = 1300.0
 const DASH_MIN: float = 60.0
 const DASH_MAX: float = 250.0
@@ -24,7 +25,8 @@ var hero_at: Vector2
 var facing_left: bool = false
 var dashing: bool = false
 var dash_to: Vector2
-var charge: float = 3.0
+var most_dashes: float = DASHES
+var charge: float = DASHES
 var rocks: Array[Dictionary] = []
 var fires: Array[Dictionary] = []
 var bombs: Array[Dictionary] = []
@@ -60,7 +62,9 @@ func _exit_tree() -> void:
 
 func setup() -> void:
 	hero_at = Vector2(size.x * 0.46, 196)
-	charge = 3.0
+	if issue.game_manager != null and issue.game_manager.has_part(PartChoice.DASH):
+		most_dashes = DASHES + 1.0
+	charge = most_dashes
 	for i in 10:
 		var angle := 0.55 + i / 9.0 * (TAU - 1.1) + randf_range(-0.12, 0.12)
 		var at := hero_at + Vector2(cos(angle) * randf_range(150, 210), sin(angle) * randf_range(105, 150))
@@ -142,7 +146,7 @@ func play(real_delta: float) -> void:
 		aimed_for = maxf(0.0, aimed_for - real_delta)
 	if holding and absf(pointer.x - hero_at.x) > 6.0:
 		facing_left = pointer.x < hero_at.x
-	charge = minf(3.0, charge + delta * CHARGE_SPEED)
+	charge = minf(most_dashes, charge + delta * CHARGE_SPEED)
 	for streak in trail:
 		streak.age += real_delta
 	trail = trail.filter(func(streak): return streak.age < 0.35)
@@ -161,14 +165,14 @@ func _dash(delta: float) -> void:
 	for rock_hit in rocks:
 		if not rock_hit.gone and _near_path(rock_hit.at, from, hero_at) < 34.0:
 			_break(rock_hit)
-			charge = minf(3.0, charge + ROCK_CHARGE)
+			charge = minf(most_dashes, charge + ROCK_CHARGE)
 			reward(rock_power, rock_hit.at)
 			shake = maxf(shake, 0.25)
 	for bomb in bombs:
 		if not bomb.gone and _near_path(bomb.at, from, hero_at) < 36.0:
 			bomb.gone = true
 			blasts.append({"at": bomb.at, "wait": 0.07, "done": false})
-			charge = minf(3.0, charge + 1.0)
+			charge = minf(most_dashes, charge + 1.0)
 	for fire_hit in fires:
 		if _near_path(fire_hit.at, from, hero_at) < 26.0:
 			fire_hit.gone = true
@@ -355,31 +359,26 @@ func _paint_streak(streak: Dictionary) -> void:
 func _paint_hero() -> void:
 	if celebrating():
 		glow(hero_at, 90, TEAL, 0.45)
-		hero("up", 4, hero_at)
+		hero_move("win", hero_at)
 		return
-	var pose := "idle"
-	var frame := int(clock * 6.0) % 7
-	var tilt := 0.0
-	if hurt_for > 0.0:
-		pose = "halt"
-		frame = 2
-	elif dashing or not trail.is_empty() or holding:
-		pose = "mid"
-		frame = 5
-		tilt = -0.15 if facing_left else 0.15
 	if dashing:
 		var back := (hero_at - dash_to).normalized()
 		for i in range(5, 0, -1):
-			hero_shadow(pose, frame, hero_at + back * i * 14.0, tilt, facing_left, Color(LIGHT_TEAL, 0.35 - 0.05 * i))
+			hero_move_shadow("dash", hero_at + back * i * 14.0, 0.0, facing_left, Color(LIGHT_TEAL, 0.35 - 0.05 * i))
 	glow(hero_at, 62 if dashing else 46, Color("ff4d4f") if hurt_for > 0.0 else TEAL, 0.35)
-	hero(pose, frame, hero_at, tilt, facing_left)
+	if hurt_for > 0.0:
+		hero_move("hit", hero_at, 0.0, facing_left)
+	elif dashing or not trail.is_empty() or holding:
+		hero_move("dash", hero_at, 0.0, facing_left)
+	else:
+		hero("idle", int(clock * 6.0) % 7, hero_at, 0.0, facing_left)
 	_paint_charge(hero_at + Vector2(0, 54))
 	if safe_for > 0.2:
 		dashed_circle(hero_at + Vector2(3, 7), 46)
 
 func _paint_charge(at: Vector2) -> void:
-	for i in 3:
-		var left := (at + Vector2(-15 + i * 10, 0)).round()
+	for i in int(most_dashes):
+		var left := (at + Vector2(i * 10 - most_dashes * 5.0, 0)).round()
 		_canvas.draw_rect(Rect2(left, Vector2(8, 5)), Color("070918"))
 		_canvas.draw_rect(Rect2(left + Vector2.ONE, Vector2(6, 3)), Color("091e4d"))
 		var full := clampf(charge - i, 0.0, 1.0)

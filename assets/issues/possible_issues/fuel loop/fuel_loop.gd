@@ -5,6 +5,10 @@ const GEMS := [
 	preload("res://assets/debris/fuel rocks/textures/fuel gem2.png"),
 	preload("res://assets/debris/fuel rocks/textures/fuel gem3.png"),
 ]
+const BLACK_HOLE := preload("res://assets/issues/possible_issues/fuel loop/black_hole.gdshader")
+const DISC_PACE: float = 0.34
+const SWAY: float = 0.03
+const SWAY_PACE: float = 0.45
 const POWER_BY_COUNT := [0, 1, 3, 5, 7, 10]
 const LINE_LENGTH: int = 150
 const LINE_STEP: float = 5.0
@@ -15,7 +19,6 @@ const EDGE_PULL: float = 45.0
 const SWEEP_PACE: float = 350.0
 const EDGE_CATCH: float = 24.0
 const SWEEP_TURN: float = 7.0
-const SKY_SHADER := preload("res://assets/issues/possible_issues/fuel loop/whirlpool_sky.gdshader")
 const MAX_WHIRLS: int = 3
 const WHIRL_LIMIT: float = 120.0
 const FULL_WHIRL: int = 5
@@ -35,8 +38,6 @@ var next_fire: float = 5.0
 var has_looped: bool = false
 var whirls: Array[Dictionary] = []
 var streaks: Array[Dictionary] = []
-var stars: Array[Dictionary] = []
-var turn: float = 0.0
 var sweep: float = 0.0
 var is_swept: bool = false
 var is_sheltered: bool = false
@@ -45,17 +46,20 @@ var start_at: Vector2
 var hint_at: Vector2
 var hint_radius: float = 84.0
 var crystals: int = 0
-var _sky := ColorRect.new()
 var pointer_was: Vector2 = Vector2.INF
+var disc_turned: float = 0.0
+
+var _sky := Node2D.new()
+var _black_hole := ShaderMaterial.new()
 
 func _ready() -> void:
 	super()
 	good_round = 1.5
-	var material := ShaderMaterial.new()
-	material.shader = SKY_SHADER
-	_sky.material = material
-	_viewport.add_child(_sky)
-	_viewport.move_child(_sky, 0)
+	_black_hole.shader = BLACK_HOLE
+	_sky.material = _black_hole
+	_sky.show_behind_parent = true
+	_sky.draw.connect(func() -> void: Place.draw(_sky, size, backdrop))
+	_canvas.add_child(_sky)
 
 func setup() -> void:
 	issue.draw_signs = _draw_demo_sign
@@ -74,9 +78,7 @@ func setup() -> void:
 		{"at": _around(206, -0.75), "turn": -0.7, "kind": 3},
 	]
 	for i in 100:
-		streaks.append({"far": randf(), "angle": randf() * TAU, "length": randf_range(0.03, 0.1), "strength": randf_range(0.12, 0.38), "color": [Color("0a4ca0"), Color("2684ce"), Color("394c62")][i % 3]})
-	for i in 60:
-		stars.append({"far": sqrt(randf()), "angle": randf() * TAU, "look": i})
+		streaks.append({"far": randf(), "angle": randf() * TAU, "length": randf_range(0.03, 0.1), "strength": randf_range(0.12, 0.38), "color": [Color("ff7a4a"), Color("c0246a"), Color("8a2f9a")][i % 3]})
 
 func _middle() -> Vector2:
 	return (size / 2.0).floor()
@@ -97,7 +99,10 @@ func _current(at: Vector2) -> Vector2:
 
 func _turn_sky(delta: float) -> void:
 	var surge := 1.0 + sweep
-	turn += 0.42 * _spin() * surge * delta
+	disc_turned += DISC_PACE * _spin() * surge * delta
+	_black_hole.set_shader_parameter("turned", disc_turned)
+	_black_hole.set_shader_parameter("sway", sin(clock * SWAY_PACE) * SWAY)
+	_sky.queue_redraw()
 	for streak in streaks:
 		streak.angle += _turning(streak.far * size.length() / 2.0) * surge * delta
 
@@ -391,22 +396,7 @@ func result_place() -> Vector2:
 	return below_hero(hero_at)
 
 func paint_sky() -> void:
-	var places := PackedVector4Array()
-	var turns := PackedFloat32Array()
-	for i in MAX_WHIRLS:
-		var shown := i < whirls.size()
-		places.append(Vector4(whirls[i].at.x, whirls[i].at.y, whirls[i].radius, maxf(0.0, whirls[i].strength)) if shown else Vector4.ZERO)
-		turns.append(whirls[i].turn if shown else 0.0)
-	_sky.size = size
-	_sky.material.set_shader_parameter("size", size)
-	_sky.material.set_shader_parameter("turn", turn)
-	_sky.material.set_shader_parameter("whirls", places)
-	_sky.material.set_shader_parameter("whirl_turns", turns)
-	DrawnSky.draw_dust(_canvas, size, Vector2.ZERO)
-	for star in stars:
-		var at: Vector2 = (_middle() + Vector2.from_angle(star.angle + turn * 0.35) * star.far * size.length() / 2.0).floor()
-		DrawnSky.draw_star(_canvas, star.look, at)
-	paint_paths()
+	Place.draw_motes(_canvas, size, clock, view_x, mote_color, mote_wind)
 	for streak in streaks:
 		_paint_streak(streak)
 
@@ -525,7 +515,7 @@ func _paint_rope(points: PackedVector2Array, strength: float, fade_in: bool = fa
 func _paint_hero() -> void:
 	if celebrating():
 		glow(hero_at, 90, TEAL, 0.45)
-		hero("up", 4, hero_at)
+		hero_move("win", hero_at)
 		return
 	var left := cos(heading) < -0.05
 	var tilt := sin(heading) * 0.35 * (-1.0 if left else 1.0)
@@ -533,7 +523,7 @@ func _paint_hero() -> void:
 	if phase == Phase.READY:
 		hero("idle", int(clock * 6.0) % 7, hero_at)
 	elif hurt_for > 0.0:
-		hero("halt", 2, hero_at, tilt, left)
+		hero_move("hit", hero_at, tilt, left)
 	else:
 		hero("mid", 5, hero_at, tilt, left)
 	if safe_for > 0.0:

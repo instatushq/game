@@ -5,6 +5,9 @@ const FEWEST_BARRELS: int = 20
 const MOST_GUNS: int = 3
 const GUN_WORDS: Array[String] = ["", "Two guns", "Three guns"]
 const BIG_BARREL_POWER: int = 15
+const START_KEYS: Array[StringName] = [&"fire_cannon", &"move_left", &"move_right", &"move_up", &"move_down"]
+const METER_PLACE := Rect2(0, 226, 84, 160)
+const HINT_FROM_SHIP := Vector2(44, -34)
 const SHAKE_REACH: float = 9.0
 const SHAKE_FADE: float = 4.0
 
@@ -26,9 +29,12 @@ func _ready() -> void:
 		parent_issue.game_manager.ship_health.on_health_change.connect(_on_health_change)
 
 func take_hit(power: int, at: Vector2) -> void:
-	hits += 1
-	guns = 1
 	shake(1.0)
+	if parent_issue.spend_fuse(at + Vector2(0, -40)):
+		return
+	hits += 1
+	parent_issue.had_mistake = true
+	guns = 1
 	parent_issue.issue_noted.emit("-%d%%" % power, at + Vector2(0, -40), PixelInk.PALE_RED, 2.0, false)
 	if parent_issue.game_manager != null:
 		parent_issue.game_manager.ship_health.decrease_health(power)
@@ -60,7 +66,8 @@ func announce(words: String) -> void:
 	parent_issue.issue_noted.emit(words, _screen_size() / 2.0, Color.WHITE, 2.0, false)
 
 func shake(amount: float) -> void:
-	_shake = maxf(_shake, amount)
+	if not Calm.is_on:
+		_shake = maxf(_shake, amount)
 
 func finish_game() -> void:
 	if not is_playing:
@@ -72,6 +79,8 @@ func finish_game() -> void:
 	parent_issue.finish_and_close(did_well, "%s, %s" % [barrel_words, hit_words])
 
 func _draw_signs(signs: Signs) -> void:
+	if parent_issue.is_waiting:
+		signs.hint(parent_issue.screen_place($Ship.rb) + HINT_FROM_SHIP, [[false, "Move to fly"], [true, "Hold to shoot"]], MiniGame.MOUSE)
 	if guns == 1:
 		return
 	var ship := parent_issue.screen_place($Ship.rb).round()
@@ -90,10 +99,17 @@ func _on_health_change(_old_fuel: float, new_fuel: float) -> void:
 		parent_issue.issue_failed.emit()
 
 func _process(delta: float) -> void:
+	if parent_issue.is_waiting and START_KEYS.any(func(key): return Input.is_action_just_pressed(key)):
+		_begin()
+	parent_issue.is_under_meter = METER_PLACE.has_point(parent_issue.screen_place($Ship.rb))
 	_shake = maxf(0.0, _shake - delta * SHAKE_FADE)
 	var time := Time.get_ticks_msec() / 1000.0
 	camera.offset = Vector2(sin(time * 91.0), cos(time * 77.0)) * _shake * _shake * SHAKE_REACH
 
 func _on_game_start() -> void:
+	parent_issue.is_waiting = true
+
+func _begin() -> void:
+	parent_issue.is_waiting = false
 	is_playing = true
 	game_started.emit()

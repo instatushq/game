@@ -25,12 +25,16 @@ signal current_player_changed(new_current_player: Player)
 signal on_solving_puzzle_changed(is_solving_puzzle: bool)
 signal on_open_issue(issue: Issue)
 signal on_close_issue(issue: Issue)
+signal part_taken(part: StringName)
 
 const GOOD_XP: int = 300
 const ROUGH_XP: int = 50
 const TOP_STREAK: int = 5
 const MINI_GAME_DRAIN: float = 0.5
 const DRAIN_PER_FIX: float = 0.12
+const HULL_SAVING: float = 0.8
+const RUSH_TIME: float = 10.0
+const LAST_LIGHT_TIME: float = 4.2
 
 
 @export_range(0, 100) var meteor_herd_chance: float = 80.0
@@ -51,6 +55,8 @@ var is_solving_puzzle: bool = false
 var opened_issue: Issue = null
 var streak: int = 0
 var fixes: int = 0
+var parts: Array[StringName] = []
+var is_choosing_part: bool = false
 var last_is_solving_puzzle: bool = is_solving_puzzle
 var music_bus_index: int = AudioServer.get_bus_index("Music")
 @onready var death_timer: Timer = Timer.new()
@@ -60,7 +66,7 @@ func _ready() -> void:
 	difficulty_manager.set_difficulty(DifficultyOrganizer.DIFFICULTY.EASY)
 	add_child(death_timer)
 	death_timer.one_shot = true
-	death_timer.wait_time = 1.5
+	death_timer.wait_time = LAST_LIGHT_TIME
 	ship_health.on_health_change.connect(_on_readings_change)
 	on_death.connect(_on_astronaut_death)
 	death_timer.timeout.connect(func(): 
@@ -74,29 +80,44 @@ func _ready() -> void:
 	on_open_issue.connect(_on_open_issue)
 	on_close_issue.connect(_on_close_issue)
 
+func has_part(part: StringName) -> bool:
+	return part in parts
+
+func take_part(part: StringName) -> void:
+	parts.append(part)
+	is_choosing_part = false
+	part_taken.emit(part)
+
 func is_power_waiting() -> bool:
+	if is_choosing_part:
+		return true
 	return opened_issue != null and (opened_issue.is_waiting or opened_issue.is_finished)
 
-func xp_for(did_well: bool) -> int:
-	return GOOD_XP * mini(streak + 1, TOP_STREAK) if did_well else ROUGH_XP
+func xp_for(issue: Issue) -> int:
+	var fixed := GOOD_XP * mini(streak + 1, TOP_STREAK) if issue.did_well else ROUGH_XP
+	return (fixed * 2 if issue.pays_double() else fixed) + issue.skill
 
-func reward_fix(did_well: bool) -> int:
-	var xp := xp_for(did_well)
-	streak = streak + 1 if did_well else 0
+func reward_fix(issue: Issue) -> int:
+	var xp := xp_for(issue)
+	streak = streak + 1 if issue.did_well else 0
 	fixes += 1
 	increaseScore(xp)
 	return xp
 
 func _on_open_issue(issue: Issue) -> void:
 	opened_issue = issue
+	issue.is_rushed = has_part(PartChoice.RUSH) and issue.age() <= RUSH_TIME
 	if not issue.track.is_empty():
 		game_track.start(issue.track)
 	if issue.hide_vignette:
 		post_processing.toggle_vignette(false)
 
-func _on_close_issue(_issue: Issue) -> void:
+func _on_close_issue(issue: Issue) -> void:
 	opened_issue = null
-	game_track.finish()
+	if issue.is_finished and issue.did_well:
+		game_track.come_home()
+	else:
+		game_track.finish()
 	post_processing.toggle_vignette(true)
 
 func _exit_tree() -> void:
@@ -104,7 +125,7 @@ func _exit_tree() -> void:
 	game_track.finish_now()
 
 func _on_score_timer_timeout() -> void:
-	if not Later.are_mini_games_ready() or is_power_waiting(): return
+	if not Later.are_mini_games_ready() or is_power_waiting() or is_dead_already: return
 	increaseScore()
 
 func increaseScore(amount: int = score_increment_amount):
@@ -113,7 +134,9 @@ func increaseScore(amount: int = score_increment_amount):
 	game_stats.current_score = score
 	score_changed.emit(currentScore, score)
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if Later.are_mini_games_ready() and not is_power_waiting() and not is_dead_already:
+		game_stats.follow_power(delta, ship_health.health)
 	if is_solving_puzzle != last_is_solving_puzzle:
 		on_solving_puzzle_changed.emit(is_solving_puzzle)
 		last_is_solving_puzzle = is_solving_puzzle
@@ -138,8 +161,8 @@ func _switch_to_astronaut() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
 func _on_ship_damage_timer_timeout() -> void:
-	if not Later.are_mini_games_ready() or is_power_waiting(): return
-	var loss := randf_range(2, 4) * (1.0 + fixes * DRAIN_PER_FIX)
+	if not Later.are_mini_games_ready() or is_power_waiting() or is_dead_already: return
+	var loss := randf_range(2, 4) * (1.0 + fixes * DRAIN_PER_FIX) * pow(HULL_SAVING, parts.count(PartChoice.HULL))
 	ship_health.decrease_health(loss * MINI_GAME_DRAIN if is_solving_puzzle else loss)
 
 func _on_readings_change(_old_value: float, new_value: float) -> void:
@@ -155,7 +178,7 @@ func _on_readings_change(_old_value: float, new_value: float) -> void:
 
 func _switch_to_game_over() -> void:
 	screen_transition.transition(func():
-		get_tree().change_scene_to_file("res://assets/game over/game over.tscn")
+		get_tree().change_scene_to_file("res://assets/game over/ending.tscn")
 	,TransitionScreen.TransitionPoint.MIDDLE)
 
 func _on_astronaut_death() -> void:

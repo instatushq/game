@@ -10,6 +10,9 @@ const CHECK_IN_DELAY: float = 30.0
 var current_score: int = 0
 var repairs: int = 0
 var run_id: String = ""
+var up_for: float = 0.0
+## The ship's power, once a second.
+var power_log: PackedFloat32Array = []
 
 var _tries: int = 0
 var _request := HTTPRequest.new()
@@ -32,10 +35,17 @@ func start_run() -> void:
 	run_id = ""
 	current_score = 0
 	repairs = 0
+	up_for = 0.0
+	power_log.clear()
 	_tries = 0
 	_retry.stop()
 	_check_in.start(CHECK_IN_DELAY)
 	_ask_for_run()
+
+func follow_power(delta: float, power: float) -> void:
+	up_for += delta
+	if power_log.size() < up_for:
+		power_log.append(power)
 
 func finish_run() -> void:
 	_check_in.stop()

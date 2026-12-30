@@ -12,6 +12,29 @@
 [ext_resource type="AudioStream" uid="uid://care15wokkjkt" path="res://assets/audio/FX/astronaut_moving.ogg" id="10_022t7"]
 [ext_resource type="AudioStream" uid="uid://caoeb7gsjljy2" path="res://assets/audio/FX/astronaut_stopping.ogg" id="11_6rke4"]
 
+[ext_resource type="Shader" path="res://assets/astronaut/lit.gdshader" id="lit"]
+
+[ext_resource type="Texture2D" path="res://assets/astronaut/sprites/run.png" id="run"]
+
+[sub_resource type="AtlasTexture" id="Run0"]
+atlas = ExtResource("run")
+region = Rect2(0, 0, 118, 91)
+
+[sub_resource type="AtlasTexture" id="Run1"]
+atlas = ExtResource("run")
+region = Rect2(118, 0, 118, 91)
+
+[sub_resource type="AtlasTexture" id="Run2"]
+atlas = ExtResource("run")
+region = Rect2(236, 0, 118, 91)
+
+[sub_resource type="AtlasTexture" id="Run3"]
+atlas = ExtResource("run")
+region = Rect2(354, 0, 118, 91)
+
+[sub_resource type="ShaderMaterial" id="Lit"]
+shader = ExtResource("lit")
+
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_1dmai"]
 radius = 8.0
 height = 34.0
@@ -289,13 +312,16 @@ animations = [{
 }, {
 "frames": [{
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_6ww7a")
+"texture": SubResource("Run0")
 }, {
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_4hr55")
+"texture": SubResource("Run1")
 }, {
 "duration": 1.0,
-"texture": SubResource("AtlasTexture_goc00")
+"texture": SubResource("Run2")
+}, {
+"duration": 1.0,
+"texture": SubResource("Run3")
 }],
 "loop": true,
 "name": &"flight",
@@ -449,6 +475,7 @@ shape = SubResource("CapsuleShape2D_1dmai")
 position = Vector2(1, -3)
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="SpriteContainer"]
+material = SubResource("Lit")
 light_mask = 0
 position = Vector2(-11, -2)
 scale = Vector2(0.51, 0.51)

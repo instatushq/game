@@ -16,8 +16,10 @@ const RIGHT_ON: float = 0.16
 const TICKS: int = 96
 const DEPTH: float = 9.0
 const STARS: int = 150
-const INDIGO := Color("4b5fe0")
-const PETALS: float = 8.0
+const BAR_COLOR := Color("8a48e0")
+const BAR_TIP := Color("c09cff")
+const BUMPS: float = 8.0
+const BARS_IN_BLOCK: int = 3
 const KEY_TURN: float = 16.0
 const MOUSE_TURN: float = 26.0
 const PULSE_HALF: float = 17.0
@@ -102,7 +104,7 @@ func _move_space(delta: float) -> void:
 	energy = move_toward(energy, minf(1.0, calm + 0.38 * streak / 20.0), delta * (3.0 if hurt_for > 0.0 else 0.8))
 
 func _approach() -> float:
-	return by_level([3.25, 3.0, 2.75, 2.6])
+	return by_level([2.0, 2.0, 1.9, 1.8])
 
 func _half() -> float:
 	return by_level([0.76, 0.7, 0.64, 0.6])
@@ -233,7 +235,7 @@ func _block(pulse: Dictionary, off: float) -> void:
 	streak += 1
 	longest = maxi(longest, streak)
 	pushed = 3.0
-	flash = 0.6
+	flash = 0.0 if Calm.is_on else 0.6
 	var is_right_on := off < RIGHT_ON
 	sparks(at, 8 if is_right_on else 5, [LIGHT_TEAL, TEAL, Color.WHITE], 30 if is_right_on else 22)
 	if is_right_on:
@@ -282,16 +284,8 @@ func paint() -> void:
 		hint(Vector2(center.x - 62, 296), [[false, "Move to turn"], [true, "Click to start"]])
 
 func paint_sky() -> void:
-	_canvas.draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
-	DrawnSky.draw_dust(_canvas, size, Vector2(sin(clock * 0.15) * 30.0, 0))
+	super()
 	_paint_stars()
-	_paint_petals()
-	_clear_timer()
-
-## Keeps the countdown readable.
-func _clear_timer() -> void:
-	for i in 4:
-		_canvas.draw_rect(Rect2(size.x / 2.0 - 30 + i * 3, 6 + i, 60 - i * 6, 22 - i * 2), Color(0, 0, 0, 0.4))
 
 func _paint_stars() -> void:
 	for i in STARS:
@@ -307,35 +301,21 @@ func _paint_stars() -> void:
 func _twist(depth: float) -> float:
 	return sin(beat * TAU / 32.0) * 0.5 + depth * 0.07
 
-## Petals that open and close, each ring turned half a petal from the next.
-func _paint_petals() -> void:
-	var kick := _strength_at(beat * 4.0)
-	for number in range(ceili(travel - DEPTH), floori(travel) + 1):
-		var depth := travel - number
-		var shown := minf(1.0, depth * 1.4) * minf(1.0, (DEPTH - depth) / 2.0) * energy
-		var color: Color = [LIGHT_TEAL, EDGE, INDIGO][posmod(number, 3)]
-		var bend := (0.09 + 0.17 * kick * energy) * (1.0 if posmod(number, 2) == 0 else -1.0)
-		var points := PackedVector2Array()
-		for i in 161:
-			var angle := i * TAU / 160.0
-			var radius := (reach + 34.0) * pow(1.2, depth) * (1.0 + bend * cos(angle * PETALS))
-			points.append(center + Vector2.from_angle(angle + _twist(depth)) * radius)
-		_canvas.draw_polyline(points, Color(color, 0.22 * shown), 7.0)
-		_canvas.draw_polyline(points, Color(color, 0.85 * shown), 2.0)
-
 ## The song runs around the ring as bars.
 func _paint_song() -> void:
 	var inner := reach + 4.0 + 3.0 * _strength_at(beat * 4.0)
 	for i in TICKS:
-		var around := fposmod(float(i) / TICKS * PETALS, 1.0)
+		if i % (BARS_IN_BLOCK * 2) >= BARS_IN_BLOCK:
+			continue
+		var around := fposmod(float(i) / TICKS * BUMPS, 1.0)
 		var strength := _strength_at(beat * 4.0 - absf(around - 0.5) * 12.0) * energy
 		var ray := Vector2.from_angle(PI / 2.0 + i * TAU / TICKS + _twist(0.0))
 		var outer := inner + 5.0 + 52.0 * strength
 		if ray.y < 0.0 and absf(ray.x) < 0.24:
 			outer = minf(outer, (center.y - 30.0) / -ray.y)
-		_canvas.draw_line(center + ray * inner, center + ray * outer, Color(EDGE, 0.4 + 0.5 * strength), 2.0)
+		_canvas.draw_line(center + ray * inner, center + ray * outer, Color(BAR_COLOR, 0.35 + 0.5 * strength), 2.0)
 		if strength > 0.15:
-			_canvas.draw_line(center + ray * (outer - 3.0 - 10.0 * strength), center + ray * outer, Color(TEAL.lerp(LIGHT_TEAL, strength), 0.9), 2.0)
+			_canvas.draw_line(center + ray * (outer - 3.0 - 10.0 * strength), center + ray * outer, Color(BAR_TIP, 0.9), 2.0)
 
 ## Each hit fades over the next beat.
 func _strength_at(place: float) -> float:

@@ -6,7 +6,9 @@ const ASTRONAUT_COST: int = 3
 const MOST_MISSES: int = 4
 const FASTER_PLACE := Vector2(-20, -58)
 const GOLD_WORDS_PLACE := Vector2(38, -14)
-const WARNING_PLACE := Vector2(1, -5)
+const WARNING_TOP: float = 22.0
+const ASTRONAUT_FRAME := Vector2(27, 25)
+const HINT_FROM_SCREEN := Vector2(-78, 129)
 
 var moles: Array[Node] = []
 var score: int = 0
@@ -32,7 +34,7 @@ signal on_successful_hit
 signal on_missed_hit
 
 func _ready() -> void:
-	parent.issue_opened.connect(func(): on_game_started.emit())
+	parent.issue_opened.connect(func(): parent.is_waiting = true)
 	parent.draw_signs = _draw_signs
 	moles = get_children().filter(func(child): return child is Mole)
 	for mole in moles:
@@ -48,7 +50,13 @@ func _ready() -> void:
 		child.color = progress_bar_color
 
 func _process(delta: float) -> void:
+	if parent.is_waiting and Input.is_action_just_pressed("fire_cannon") and not get_viewport().gui_get_hovered_control() is TextureButton:
+		_begin()
 	faster_for = maxf(0.0, faster_for - delta)
+
+func _begin() -> void:
+	parent.is_waiting = false
+	on_game_started.emit()
 
 func is_hovering_a_mole() -> bool:
 	return moles.any(func(mole): return mole.current_state == Mole.MoleState.OUT and mole.is_hovered())
@@ -56,7 +64,8 @@ func is_hovering_a_mole() -> bool:
 func _on_mole_hit(mole: Mole) -> void:
 	if is_on_cooldown_for_failing or parent.is_finished: return
 	if mole.kind == Mole.Kind.ASTRONAUT:
-		parent.take_power(ASTRONAUT_COST)
+		if not parent.spend_fuse(parent.screen_place(mole, mole.size / 2.0)):
+			parent.take_power(ASTRONAUT_COST)
 		_on_mole_missed(mole)
 		return
 	on_successful_hit.emit()
@@ -84,6 +93,7 @@ func _go_faster() -> void:
 func _on_mole_missed(_mole: Mole) -> void:
 	if not is_on_cooldown_for_failing and not parent.is_finished:
 		misses += 1
+		parent.had_mistake = true
 		streak = 0
 		is_on_cooldown_for_failing = true
 		cooldown_timer.start(0.6)
@@ -107,16 +117,26 @@ func _finish_game() -> void:
 func _draw_signs(signs: Signs) -> void:
 	var screen := parent.screen_place(pc_face)
 	if moles.any(func(mole): return mole.is_out() and mole.kind == Mole.Kind.ASTRONAUT):
-		signs.ink.words("Not the astronaut!", (parent.screen_place(xp_progress_Bar) + WARNING_PLACE).round(), Color("36b5f5"), 1.0)
+		_draw_warning(signs, Vector2(screen.x, WARNING_TOP).round())
+	if parent.is_waiting:
+		signs.hint(screen + HINT_FROM_SCREEN, [[true, "Click to start"]], MiniGame.MOUSE)
 	for mole in moles:
 		_draw_mole_signs(signs, mole)
 	if faster_for > 0.0:
 		signs.ink.words_centered("Faster!", screen + FASTER_PLACE, Color(PixelInk.ORANGE, minf(1.0, faster_for * 3.0)), 2.0)
 
+func _draw_warning(signs: Signs, at: Vector2) -> void:
+	var words := "Not the astronaut!"
+	var half := roundf(signs.ink.width(words, 2.0) / 2.0) + 8.0
+	signs.ink.panel(at - Vector2(half, 16), Vector2(half * 2.0, 22), PixelInk.RED)
+	signs.ink.words_centered(words, at, PixelInk.PALE_RED, 2.0)
+
 func _draw_mole_signs(signs: Signs, mole: Mole) -> void:
 	if mole.current_state != Mole.MoleState.OUT:
 		return
 	var at := parent.screen_place(mole, mole.size / 2.0).round()
+	if mole.kind == Mole.Kind.ASTRONAUT:
+		signs.ink.corners(at - Vector2(0, 6), ASTRONAUT_FRAME, PixelInk.RED)
 	if mole.kind == Mole.Kind.GOLD:
 		signs.glow(at, 46, Color("ffb547"), 0.4)
 		signs.ink.words_centered("x2", at + GOLD_WORDS_PLACE, PixelInk.GOLD, 1.5, true)
