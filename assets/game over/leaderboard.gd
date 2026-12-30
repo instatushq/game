@@ -5,6 +5,7 @@ const ROW_HEIGHT: float = 71.0
 const BUTTONS_TOP: float = 1163.0
 const PAST_RACES: String = "past-races"
 const LINK_HINT: String = "Players can click it on the list"
+const LOADING_HINT: String = "Check your connection and open it again"
 const ERROR_COLOR := Color("ff9a8c")
 
 @onready var race: SpaceRace = get_parent()
@@ -47,6 +48,8 @@ var shown: String = RaceResults.CURRENT
 var this_month: String = RaceMonth.current()
 var days_left: int = RaceMonth.days_left()
 var last_opened: String = RaceResults.ALL_TIME
+var listed_races: Array = []
+var listed_leaders: Array = []
 var ui_entries: Array[LeaderboardEntry] = []
 
 func _ready() -> void:
@@ -64,7 +67,6 @@ func _ready() -> void:
 	submit_score_request.set_tls_options(TLSOptions.client_unsafe())
 	if race.has_new_score:
 		_show_form()
-	results.load_races()
 	_show_this_month()
 
 func _input(event: InputEvent) -> void:
@@ -90,7 +92,11 @@ func _show_this_month() -> void:
 	shown = RaceResults.CURRENT
 	_write_this_month()
 	_show_race([])
-	results.load_players(shown)
+	_load_this_month()
+
+func _load_this_month() -> void:
+	results.load_races()
+	results.load_players(RaceResults.CURRENT)
 
 func _write_this_month() -> void:
 	var days := "day" if days_left == 1 else "days"
@@ -136,7 +142,11 @@ func _show_past_races() -> void:
 	main_menu_button.theme = main_theme
 	races_button.text = "This month"
 	past_races.visible = true
-	past_races.point_at(last_opened)
+	if past_races.is_empty:
+		race.show_leaders([], false)
+		results.load_races()
+	else:
+		past_races.point_at(last_opened)
 
 func _on_press_races() -> void:
 	if shown == PAST_RACES:
@@ -160,12 +170,26 @@ func _on_race_opened(opened: Dictionary) -> void:
 func _on_races_loaded(races: Dictionary) -> void:
 	this_month = races.month
 	days_left = races.daysLeft
-	past_races.show_races(races.past, races.allTime)
-	races_button.disabled = races.allTime.is_empty()
-	if not races.past.is_empty():
-		last_opened = races.past[0].month
 	if shown == RaceResults.CURRENT:
 		_write_this_month()
+	if races.past == listed_races and races.allTime == listed_leaders:
+		return
+	listed_races = races.past
+	listed_leaders = races.allTime
+	past_races.show_races(listed_races, listed_leaders)
+	races_button.disabled = listed_leaders.is_empty()
+	if not listed_races.is_empty():
+		last_opened = listed_races[0].month
+	if shown == PAST_RACES:
+		empty.visible = false
+		past_races.visible = true
+		past_races.point_at(last_opened)
+
+func _on_races_failed() -> void:
+	races_button.disabled = false
+	if shown == PAST_RACES and past_races.is_empty:
+		past_races.visible = false
+		_show_empty("Past races didn't load", LOADING_HINT)
 
 func _on_players_loaded(players: Array) -> void:
 	_show_players(players)
@@ -177,7 +201,7 @@ func _on_players_loaded(players: Array) -> void:
 		main_menu_button.theme = quiet_theme
 
 func _on_players_failed() -> void:
-	_show_empty("The race didn't load", "Check your connection and open it again")
+	_show_empty("The race didn't load", LOADING_HINT)
 
 func _on_query_rank_request_completed(_result: int, _response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	var json = JSON.parse_string(body.get_string_from_utf8())
@@ -254,7 +278,7 @@ func _on_submit_score_request_completed(_result: int, _response_code: int, _head
 		
 	social_media_container.visible = false
 	toggle_form(false)
-	results.load_players(RaceResults.CURRENT)
+	_load_this_month()
 
 func toggle_form(enabled: bool) -> void:
 	is_form_enabled = enabled
