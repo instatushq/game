@@ -37,9 +37,10 @@ func set_entry_data(rank: String, entry_name: String, score: int, numerical_rank
 	link_name.text = "@"+entry_name
 	score_label.text = str(score)
 	
-	if name_link != "":
-		name_label.visible = false
-		link_container.visible = true
+	var has_link := name_link != ""
+	name_label.visible = not has_link
+	link_container.visible = has_link
+	if has_link:
 		link.uri = name_link
 
 		var font = link_name.label_settings.font

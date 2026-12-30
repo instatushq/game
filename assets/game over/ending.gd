@@ -2,7 +2,7 @@ class_name Ending extends Control
 
 ## The end of a run: how long the ship stayed up, and a way to play again, save the score or share it.
 
-const RANK_ADDRESS: String = "https://api.instatus.com/game/leaderboard/rank/"
+const RANK_ADDRESS: String = RaceResults.ADDRESS + "/leaderboard/rank/%d?race=current"
 const RANK_TIMEOUT: float = 3.0
 const NARROW: float = 540.0
 ## Below this the scene no longer fits beside the words, so it moves under them and shrinks.
@@ -75,7 +75,7 @@ func _ready() -> void:
 func _ask_for_rank() -> void:
 	rank_request.timeout = RANK_TIMEOUT
 	rank_request.request_completed.connect(_on_rank_answered)
-	if rank_request.request(RANK_ADDRESS + str(Stats.current_score)) != OK:
+	if rank_request.request(RANK_ADDRESS % Stats.current_score) != OK:
 		_show_score("")
 
 func _on_rank_answered(_result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
