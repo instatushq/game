@@ -1,7 +1,9 @@
-[gd_scene load_steps=3 format=3 uid="uid://ch6bjky2l6cqq"]
+[gd_scene load_steps=5 format=3 uid="uid://ch6bjky2l6cqq"]
 
 [ext_resource type="Script" path="res://assets/later/late_stream.gd" id="late_stream"]
 [ext_resource type="Script" path="res://assets/audio/game_track.gd" id="game_track"]
+[ext_resource type="AudioStream" path="res://assets/audio/FX/back in the ship.ogg" id="back_in_the_ship"]
+[ext_resource type="AudioStream" path="res://assets/audio/FX/menu click.ogg" id="menu_click"]
 
 [node name="Music" type="AudioStreamPlayer"]
 bus = &"Music"
@@ -13,3 +15,17 @@ path = "res://assets/audio/background/music.ogg"
 [node name="GameTrack" type="AudioStreamPlayer" parent="."]
 bus = &"Music"
 script = ExtResource("game_track")
+
+[node name="Chord" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("back_in_the_ship")
+volume_db = -3.0
+bus = &"Music"
+
+[node name="Switch" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("menu_click")
+volume_db = -10.0
+pitch_scale = 0.8
+bus = &"Sound FX"
+
+[node name="Muffled" type="AudioStreamPlayer" parent="."]
+bus = &"Music"

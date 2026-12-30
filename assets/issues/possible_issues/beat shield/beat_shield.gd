@@ -16,12 +16,29 @@ const RIGHT_ON: float = 0.16
 const TICKS: int = 96
 const DEPTH: float = 9.0
 const STARS: int = 150
-const INDIGO := Color("4b5fe0")
-const PETALS: float = 8.0
+const BAR_COLOR := Color("8a48e0")
+const BAR_TIP := Color("c09cff")
+const BUMPS: float = 8.0
+const BARS_IN_BLOCK: int = 3
 const KEY_TURN: float = 16.0
 const MOUSE_TURN: float = 26.0
 const PULSE_HALF: float = 17.0
-const SATELLITE := preload("res://assets/issues/possible_issues/shared/sprites/satellites.png")
+const ASTRONAUT := preload("res://assets/issues/possible_issues/beat shield/astronaut_beat.png")
+const POSE := Vector2(72, 88)
+const POSE_OFFSET := Vector2(-30, -42)
+const HEAD_HEIGHT: float = 3.0
+const SLANTS: int = 9
+const STEPS_IN_BEAT: int = 4
+const HANDS := [Vector2(18, -32), Vector2(20, -29), Vector2(24, -21), Vector2(25, -12), Vector2(26, -2), Vector2(23, 7), Vector2(21, 15), Vector2(14, 22), Vector2(11, 24)]
+const HAPPY_ROW: int = 9
+const HURT_CELL: int = 18 * 8
+const HEADPHONES_CELL: int = HURT_CELL + SLANTS
+const CHEER_ROW: int = 20
+const SPIN_BEATS: float = 1.6
+const SPIN_TURNS: float = 6.0
+const BARE_TIME: float = 0.85
+const MUFFLED_SONG: String = "beat-shield-muffled"
+const RED_PASSES: float = 0.7
 const COLORS := {Kind.BLUE: EDGE, Kind.GOLD: GOLD, Kind.RED: RED}
 
 var center: Vector2
@@ -38,6 +55,9 @@ var longest: int = 0
 var blocked: int = 0
 var pushed: float = 0.0
 var flash: float = 0.0
+var spin_ends: float = -INF
+var bare_for: float = 0.0
+var faces_left: bool = false
 var travel: float = 0.0
 var speed: float = 0.0
 var energy: float = 0.5
@@ -48,10 +68,11 @@ func setup() -> void:
 	good_round = 2.0
 	effects_volume = -9.0
 	mistake_cost = by_level([3, 3, 4, 4])
+	game_track.prepare(MUFFLED_SONG)
 	_place()
 
 func _place() -> void:
-	center = Vector2(size.x / 2.0, 200.0)
+	center = (size / 2.0).floor()
 	reach = minf(FURTHEST, size.x / 2.0 - 12.0)
 
 func idle(delta: float) -> void:
@@ -67,7 +88,9 @@ func play(delta: float) -> void:
 	_turn_shield(delta)
 	pushed = move_toward(pushed, 0.0, delta * 30.0)
 	flash = move_toward(flash, 0.0, delta * 5.0)
-	game_track.dip = move_toward(game_track.dip, 1.0, delta * 1.6)
+	bare_for = move_toward(bare_for, 0.0, delta)
+	if bare_for <= 0.0:
+		game_track.dip = move_toward(game_track.dip, 1.0, delta * 5.0)
 	if next_bar == 0.0:
 		next_bar = ceilf((beat + _approach()) / 2.0) * 2.0
 	while next_bar < beat + _approach() + BAR:
@@ -102,7 +125,7 @@ func _move_space(delta: float) -> void:
 	energy = move_toward(energy, minf(1.0, calm + 0.38 * streak / 20.0), delta * (3.0 if hurt_for > 0.0 else 0.8))
 
 func _approach() -> float:
-	return by_level([3.25, 3.0, 2.75, 2.6])
+	return by_level([2.0, 2.0, 1.9, 1.8])
 
 func _half() -> float:
 	return by_level([0.76, 0.7, 0.64, 0.6])
@@ -116,6 +139,11 @@ func _turn_shield(delta: float) -> void:
 
 func _turn_to(angle: float, most: float) -> void:
 	facing = rotate_toward(facing, angle, most)
+	if absf(cos(facing)) > 0.12:
+		faces_left = cos(facing) < 0.0
+
+func _is_spinning() -> bool:
+	return beat < spin_ends
 
 func _add_bar() -> void:
 	if parts.is_empty():
@@ -210,13 +238,13 @@ func _judge(pulse: Dictionary) -> void:
 	var late: float = beat - pulse.lands
 	if late < 0.0:
 		return
-	var off := absf(angle_difference(pulse.angle, facing))
+	var off := 0.0 if _is_spinning() else absf(angle_difference(pulse.angle, facing))
 	if pulse.kind == Kind.RED:
-		if not pulse.let_by and off < _half() - 0.06 and safe_for <= 0.0:
+		if not pulse.let_by and not _is_spinning() and off < _half() - 0.06 and safe_for <= 0.0:
 			pulse.done = true
 			_get_hurt(pulse.angle)
 		pulse.let_by = true
-		pulse.done = pulse.done or late > 0.45
+		pulse.done = pulse.done or late > RED_PASSES
 	elif off < _half() + 0.1 and not pulse.let_by:
 		pulse.done = true
 		_block(pulse, off)
@@ -233,13 +261,14 @@ func _block(pulse: Dictionary, off: float) -> void:
 	streak += 1
 	longest = maxi(longest, streak)
 	pushed = 3.0
-	flash = 0.6
+	flash = 0.0 if Calm.is_on else 0.6
 	var is_right_on := off < RIGHT_ON
 	sparks(at, 8 if is_right_on else 5, [LIGHT_TEAL, TEAL, Color.WHITE], 30 if is_right_on else 22)
 	if is_right_on:
 		ring(at, 18, Color(LIGHT_TEAL, 0.5))
 	sound("smash", 1.5 + 0.02 * mini(streak, 20), -14.0)
 	if streak % 10 == 0:
+		spin_ends = beat + SPIN_BEATS
 		bonus(3, "%d on the beat" % streak, center + Vector2(24, -96))
 	elif pulse.kind == Kind.GOLD:
 		sparks(at, 8, [GOLD, Color("ffe2a0")], 50)
@@ -250,13 +279,16 @@ func _block(pulse: Dictionary, off: float) -> void:
 func _get_hurt(angle: float, distance: float = SHIELD) -> void:
 	var at := center + Vector2.from_angle(angle) * distance
 	streak = 0
-	game_track.dip = 0.55
+	spin_ends = -INF
+	bare_for = BARE_TIME
+	game_track.dip = 0.0 if game_track.find(MUFFLED_SONG) != null else 0.4
 	explosion(at)
 	sparks(at, 14, FLAME, 50)
 	mistake(center, 0.7)
 
 func on_finish() -> void:
 	game_track.dip = 1.0
+	bare_for = 0.0
 	pulses = []
 
 func _exit_tree() -> void:
@@ -272,26 +304,23 @@ func paint() -> void:
 	_paint_song()
 	_paint_beats()
 	var next: float = pulses.reduce(func(soonest, pulse): return minf(soonest, pulse.lands) if pulse.kind != Kind.RED and not pulse.let_by else soonest, INF)
+	_paint_light()
 	for pulse in pulses:
 		_paint_pulse(pulse, 1.0 if pulse.lands <= next + 0.01 or pulse.kind == Kind.RED else 0.6)
-	_paint_satellite()
-	_paint_shield()
+	if _is_spinning() or celebrating():
+		_paint_full_shield()
+		_paint_cheer()
+	else:
+		_paint_shield()
+		_paint_astronaut()
 	paint_effects()
 	if phase == Phase.READY:
 		_canvas.draw_set_transform(Vector2.ZERO)
-		hint(Vector2(center.x - 62, 296), [[false, "Move to turn"], [true, "Click to start"]])
+		hint(Vector2(center.x - 67, 296), [[false, "Move to turn"], [true, "Click to start"]])
 
 func paint_sky() -> void:
-	_canvas.draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
-	DrawnSky.draw_dust(_canvas, size, Vector2(sin(clock * 0.15) * 30.0, 0))
+	super()
 	_paint_stars()
-	_paint_petals()
-	_clear_timer()
-
-## Keeps the countdown readable.
-func _clear_timer() -> void:
-	for i in 4:
-		_canvas.draw_rect(Rect2(size.x / 2.0 - 30 + i * 3, 6 + i, 60 - i * 6, 22 - i * 2), Color(0, 0, 0, 0.4))
 
 func _paint_stars() -> void:
 	for i in STARS:
@@ -307,35 +336,21 @@ func _paint_stars() -> void:
 func _twist(depth: float) -> float:
 	return sin(beat * TAU / 32.0) * 0.5 + depth * 0.07
 
-## Petals that open and close, each ring turned half a petal from the next.
-func _paint_petals() -> void:
-	var kick := _strength_at(beat * 4.0)
-	for number in range(ceili(travel - DEPTH), floori(travel) + 1):
-		var depth := travel - number
-		var shown := minf(1.0, depth * 1.4) * minf(1.0, (DEPTH - depth) / 2.0) * energy
-		var color: Color = [LIGHT_TEAL, EDGE, INDIGO][posmod(number, 3)]
-		var bend := (0.09 + 0.17 * kick * energy) * (1.0 if posmod(number, 2) == 0 else -1.0)
-		var points := PackedVector2Array()
-		for i in 161:
-			var angle := i * TAU / 160.0
-			var radius := (reach + 34.0) * pow(1.2, depth) * (1.0 + bend * cos(angle * PETALS))
-			points.append(center + Vector2.from_angle(angle + _twist(depth)) * radius)
-		_canvas.draw_polyline(points, Color(color, 0.22 * shown), 7.0)
-		_canvas.draw_polyline(points, Color(color, 0.85 * shown), 2.0)
-
 ## The song runs around the ring as bars.
 func _paint_song() -> void:
 	var inner := reach + 4.0 + 3.0 * _strength_at(beat * 4.0)
 	for i in TICKS:
-		var around := fposmod(float(i) / TICKS * PETALS, 1.0)
+		if i % (BARS_IN_BLOCK * 2) >= BARS_IN_BLOCK:
+			continue
+		var around := fposmod(float(i) / TICKS * BUMPS, 1.0)
 		var strength := _strength_at(beat * 4.0 - absf(around - 0.5) * 12.0) * energy
 		var ray := Vector2.from_angle(PI / 2.0 + i * TAU / TICKS + _twist(0.0))
 		var outer := inner + 5.0 + 52.0 * strength
 		if ray.y < 0.0 and absf(ray.x) < 0.24:
 			outer = minf(outer, (center.y - 30.0) / -ray.y)
-		_canvas.draw_line(center + ray * inner, center + ray * outer, Color(EDGE, 0.4 + 0.5 * strength), 2.0)
+		_canvas.draw_line(center + ray * inner, center + ray * outer, Color(BAR_COLOR, 0.35 + 0.5 * strength), 2.0)
 		if strength > 0.15:
-			_canvas.draw_line(center + ray * (outer - 3.0 - 10.0 * strength), center + ray * outer, Color(TEAL.lerp(LIGHT_TEAL, strength), 0.9), 2.0)
+			_canvas.draw_line(center + ray * (outer - 3.0 - 10.0 * strength), center + ray * outer, Color(BAR_TIP, 0.9), 2.0)
 
 ## Each hit fades over the next beat.
 func _strength_at(place: float) -> float:
@@ -358,12 +373,12 @@ func _paint_pulse(pulse: Dictionary, strength: float) -> void:
 	if to_go > 1.0:
 		return
 	var radius: float = SHIELD + to_go * (reach - SHIELD)
-	if to_go < 0.0:
-		radius = SHIELD + (pulse.lands - beat) * 88.0
 	var shown := strength * minf(1.0, (1.0 - to_go) * 6.0)
 	if pulse.kind == Kind.RED:
-		_paint_mine(center + Vector2.from_angle(pulse.angle) * radius, shown * clampf(1.0 + to_go * 8.0, 0.0, 1.0))
+		_paint_red(pulse, radius, shown)
 		return
+	if to_go < 0.0:
+		radius = SHIELD + (pulse.lands - beat) * 88.0
 	var color: Color = COLORS[pulse.kind]
 	glow(center + Vector2.from_angle(pulse.angle) * (radius + 6), 46, color, 0.55 * shown)
 	for i in range(4, 0, -1):
@@ -377,6 +392,14 @@ func _paint_arc(radius: float, angle: float, half: float, color: Color, width: f
 	var wide := half / maxf(radius, 12.0)
 	_canvas.draw_arc(center, radius, angle - wide, angle + wide, 12, color, width)
 
+## A red one that nobody touches flies on behind the astronaut.
+func _paint_red(pulse: Dictionary, radius: float, shown: float) -> void:
+	var late := maxf(0.0, beat - pulse.lands)
+	if late > 0.0:
+		radius = SHIELD * (1.0 - 2.0 * late / RED_PASSES)
+	var at := center + Vector2.from_angle(pulse.angle) * radius + Vector2(0, minf(late * 60.0, 10.0))
+	_paint_mine(at, shown * clampf((RED_PASSES - late) * 5.0, 0.0, 1.0))
+
 func _paint_mine(at: Vector2, shown: float) -> void:
 	glow(at, 46, RED, 0.5 * shown)
 	for i in 8:
@@ -385,15 +408,78 @@ func _paint_mine(at: Vector2, shown: float) -> void:
 	_canvas.draw_circle(at, 8.0, Color(RED, shown))
 	_canvas.draw_circle(at, 5.0, Color(Color("5a1023"), shown))
 
-func _paint_satellite() -> void:
+func _paint_light() -> void:
+	var hurt := bare_for / BARE_TIME
+	var strength := 0.24 + 0.14 * (1.0 - fposmod(beat, 1.0)) + 0.14 * minf(1.0, streak / 10.0)
+	glow(center, 90, RED.lerp(TEAL, 1.0 - hurt), strength + 0.2 * hurt)
+
+func _hero_at() -> Vector2:
+	var bounce := 2.0 * pow(1.0 - fposmod(beat, 1.0), 2.0)
+	var push := Vector2.from_angle(facing) * pushed * 0.7
+	return (center + push + Vector2(nudge().x if hurt_for > 0.0 else 0.0, bounce - HEAD_HEIGHT)).round()
+
+func _slant() -> int:
+	var angle := atan2(sin(facing), absf(cos(facing)))
+	return clampi(roundi((angle / PI + 0.5) * (SLANTS - 1)), 0, SLANTS - 1)
+
+func _hand_at() -> Vector2:
+	var hand: Vector2 = HANDS[_slant()]
+	return _hero_at() + Vector2(-hand.x if faces_left else hand.x, hand.y)
+
+func _paint_pose(cell: int, at: Vector2, flip: bool, tint: Color = Color.WHITE) -> void:
+	var columns := int(ASTRONAUT.get_width() / POSE.x)
+	var place := Vector2(cell % columns, floori(float(cell) / columns)) * POSE
+	_draw_hero(ASTRONAUT, Rect2(POSE_OFFSET, POSE), Rect2(place, POSE), at, 0.0, flip, tint)
+
+func _dance_step() -> int:
+	return int(fposmod(beat, 2.0) * STEPS_IN_BEAT)
+
+func _paint_astronaut() -> void:
+	if bare_for > 0.0:
+		_paint_bare_head()
+		return
+	var is_happy := flash > 0.0 or pushed > 0.0 or streak >= 7
+	var row := _slant() + (HAPPY_ROW if is_happy else 0)
+	_paint_pose(row * 2 * STEPS_IN_BEAT + _dance_step(), _hero_at(), faces_left)
+
+## A miss knocks the headphones off, and they float back on.
+func _paint_bare_head() -> void:
 	var hurt := hurt_for / 0.35
-	glow(center, 90, RED.lerp(TEAL, 1.0 - hurt), 0.22 + 0.12 * (1.0 - fposmod(beat, 1.0)))
-	var frame := int(clock * 6.0) % 8
-	sprite(SATELLITE, Rect2(frame * 112, 9 * 72, 112, 72), center, 0.0, Color(1, 1.0 - 0.5 * hurt, 1.0 - 0.5 * hurt))
+	_paint_pose(HURT_CELL + _slant(), _hero_at(), faces_left, Color(1, 1.0 - 0.4 * hurt, 1.0 - 0.4 * hurt))
+	var away := sin((1.0 - bare_for / BARE_TIME) * PI)
+	var side := 1.0 if faces_left else -1.0
+	_paint_pose(HEADPHONES_CELL, _hero_at() + (Vector2(46.0 * side, -34.0) * away).round(), faces_left)
+
+func _paint_cheer() -> void:
+	var at := _hero_at()
+	var flip := faces_left
+	if _is_spinning():
+		var done := 1.0 - (spin_ends - beat) / SPIN_BEATS
+		at.y -= roundf(10.0 * sin(done * PI))
+		flip = int(done * SPIN_TURNS) % 2 == 1
+	_paint_pose(CHEER_ROW * 2 * STEPS_IN_BEAT + _dance_step(), at, flip)
+
+func _paint_full_shield() -> void:
+	glow(center, 90, TEAL, 0.35)
+	_canvas.draw_arc(center, SHIELD, 0.0, TAU, 64, TEAL, 6.0)
+	_canvas.draw_arc(center, SHIELD + 1.0, 0.0, TAU, 64, LIGHT_TEAL, 2.0)
 
 func _paint_shield() -> void:
 	var half := _half()
-	var radius := SHIELD - pushed
+	var radius := SHIELD + pushed
 	glow(center + Vector2.from_angle(facing) * radius, 62, TEAL, 0.4 + 0.3 * flash)
+	_paint_beam(radius, half)
 	_canvas.draw_arc(center, radius, facing - half, facing + half, 24, TEAL, 6.0)
 	_canvas.draw_arc(center, radius + 1.0, facing - half + 0.03, facing + half - 0.03, 24, LIGHT_TEAL.lerp(Color.WHITE, flash), 2.0)
+
+## Two lines of light open from the glove into the shield.
+func _paint_beam(radius: float, half: float) -> void:
+	var hand := _hand_at() - center
+	for side in [-1.0, 1.0]:
+		var turn := angle_difference(hand.angle(), facing + side * half * 0.92)
+		var line := PackedVector2Array()
+		for i in 13:
+			var part := i / 12.0
+			line.append(center + Vector2.from_angle(hand.angle() + turn * part) * lerpf(hand.length(), radius, part))
+		_canvas.draw_polyline(line, Color(TEAL, 0.8), 1.0)
+	glow(center + hand, 24, LIGHT_TEAL, 0.8)

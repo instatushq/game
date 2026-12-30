@@ -72,7 +72,7 @@ func _ready() -> void:
 	big_barrel.broke.connect(_on_big_barrel_broke)
 
 func _start() -> void:
-	level = DifficultyManager.current_difficulty
+	level = game.parent_issue.level()
 	is_running = true
 	_next_formation()
 

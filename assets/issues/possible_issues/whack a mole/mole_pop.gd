@@ -12,18 +12,18 @@ const SQUASHED_FACE: Array[Vector2] = [
 	Vector2(13, 19), Vector2(14, 19), Vector2(15, 19),
 ]
 const WHITE := Color("f7f8f8")
-const BLUE := {
-	"edge": Color("25e9b4"), "rim": Color("00b093"), "light": Color("36b5f5"),
-	"body": Color("2684ce"), "shade": Color("0a4ca0"), "ink": Color("091e4d"),
-	"pieces": [Color("36b5f5"), Color("2684ce"), Color("25e9b4"), Color("cbdbfc"), Color("0a4ca0")],
+const MINT := {
+	"edge": Color("c8fff0"), "rim": Color("5cf0cc"), "light": Color("5cf0cc"),
+	"body": Color("1fcfa4"), "shade": Color("0c8f86"), "ink": Color("0a3a4a"),
+	"pieces": [Color("1fcfa4"), Color("5cf0cc"), Color("c8fff0"), WHITE, Color("0c8f86")],
 }
 const GOLD := {
 	"edge": Color("ffe2a0"), "rim": Color("ffb547"), "light": Color("ffe2a0"),
-	"body": Color("ffb547"), "shade": Color("8a4a12"), "ink": Color("3a1a10"),
+	"body": Color("ffb547"), "shade": Color("e18b2d"), "ink": Color("3a1a10"),
 	"pieces": [Color("ffb547"), Color("ffe2a0"), WHITE, Color("ffb547"), Color("8a4a12")],
 }
 
-var _look: Dictionary = BLUE
+var _look: Dictionary = MINT
 var _age: float = 0.0
 var _pieces: Array[Dictionary] = []
 
@@ -32,7 +32,7 @@ func _ready() -> void:
 	set_process(false)
 
 func start(is_gold: bool) -> void:
-	_look = GOLD if is_gold else BLUE
+	_look = GOLD if is_gold else MINT
 	_age = 0.0
 	_pieces.clear()
 	var count := 20 if is_gold else 16

@@ -222,16 +222,16 @@ func _paint_train() -> void:
 func _paint_hero() -> void:
 	if celebrating():
 		glow(hero_at, 90, TEAL, 0.45)
-		hero("up", 4, hero_at)
+		hero_move("win", hero_at)
 		return
 	var left := cos(heading) < -0.05
-	var tilt := sin(heading) * 0.35 * (-1.0 if left else 1.0)
+	var tilt := sin(heading) * 0.35
 	glow(hero_at, 46, RED if hurt_for > 0.0 else TEAL, 0.35)
 	if phase == Phase.READY:
 		hero("idle", int(clock * 6.0) % 7, hero_at)
 	else:
 		if randf() < 0.4:
 			sparks(hero_at - Vector2.from_angle(heading) * 20.0, 1, ICE, 14)
-		hero("mid", 5, hero_at, tilt, left)
+		hero_move("hit" if hurt_for > 0.0 else "pull", hero_at, tilt, left)
 	if safe_for > 0.0:
 		dashed_circle(hero_at, 42)

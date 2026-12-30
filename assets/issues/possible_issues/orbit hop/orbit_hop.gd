@@ -18,12 +18,12 @@ var planets: Array[Dictionary] = []
 var gems: Array[Dictionary] = []
 var visited: int = 0
 var streak: int = 0
-var gems_taken: int = 0
 var fires: Array[Dictionary] = []
 var next_fire: float = 6.0
 var trail: Array[Vector2] = []
 
 func setup() -> void:
+	first_press_only_starts = true
 	planets = []
 	_add_planet(Vector2(maxf(size.x * 0.3, 128.0), 196), 40.0, false)
 	planets[0].visited = true
@@ -39,7 +39,7 @@ func _add_planet(at: Vector2, radius: float, red: bool) -> void:
 func _add_ahead() -> void:
 	while _furthest() < hero_at.x + size.x * 1.2:
 		var from: Dictionary = planets.filter(func(planet): return not planet.red)[-1]
-		var radius := randf_range(by_level([30, 27, 24, 21]), by_level([46, 42, 38, 34]))
+		var radius := _next_radius()
 		var way := Vector2.from_angle(randf_range(-0.75, 0.75))
 		var gap: float = from.r + radius + randf_range(84, by_level([108, 120, 130, 140]))
 		var at: Vector2 = from.at + way * gap
@@ -50,13 +50,18 @@ func _add_ahead() -> void:
 		_add_planet(at, radius, false)
 		if is_first:
 			continue
-		for i in randi_range(1, 3):
+		for i in randi_range(0, 2):
 			gems.append({"at": at + Vector2.from_angle(randf_range(0.4, 2.7) + i * 0.7) * (radius + 36.0), "seed": randf(), "gone": false})
 		if randf() < by_level([0.2, 0.4, 0.55, 0.7]):
 			var side := -1.0 if at.y > 190 else 1.0
 			var red_at: Vector2 = (from.at + at) / 2.0 + Vector2(0, side * randf_range(105, 130))
 			if planets.all(func(planet): return planet.at.distance_to(red_at) > planet.r + 62.0):
 				_add_planet(red_at, randf_range(16, 24), true)
+
+## Small, middle and giant planets take turns, so no two jumps feel the same.
+func _next_radius() -> float:
+	var middle: float = by_level([38.0, 35.0, 31.0, 28.0])
+	return middle * [0.68, 1.0, 1.45].pick_random() * randf_range(0.94, 1.06)
 
 func _furthest() -> float:
 	return planets.filter(func(planet): return not planet.red)[-1].at.x
@@ -92,8 +97,7 @@ func play(delta: float) -> void:
 	for shown in gems:
 		if shown.at.distance_to(hero_at) < 32.0:
 			shown.gone = true
-			gems_taken += 1
-			take_gem(shown.at, 1 if gems_taken % 3 == 0 else 0)
+			take_gem(shown.at)
 	gems = gems.filter(func(shown): return not shown.gone and shown.at.x > view_x - 60)
 	planets = planets.filter(func(planet): return not planet.gone)
 	_add_ahead()
@@ -296,13 +300,15 @@ func _paint_hero() -> void:
 			hero_shadow("mid", 5, trail[i], turn, left, Color(TEAL, 0.22 - 0.02 * i))
 	glow(hero_at, 46, RED if hurt_for > 0.0 else TEAL, 0.3)
 	if celebrating():
-		hero("up", 4, hero_at, turn if not on.is_empty() else 0.0)
+		hero_move("win", hero_at, turn if not on.is_empty() else 0.0)
+	elif hurt_for > 0.0:
+		hero_move("hit", hero_at, turn, left)
 	elif on.is_empty():
 		hero("mid", 5, hero_at, turn)
 	else:
 		var out := Vector2.from_angle(angle)
 		if absf(run) > 30.0:
-			hero("mid", 5, hero_at + out * absf(sin(clock * 16.0)) * 5.0, turn + clampf(run / RUN, -1, 1) * 0.2, left)
+			hero_move("surf", hero_at, turn, left)
 		else:
 			hero("idle", int(clock * 6.0) % 7, hero_at + out * IDLE_LIFT, turn)
 	if safe_for > 0.0:

@@ -18,6 +18,7 @@ signal impacted_ship
 func _ready() -> void:
 	self.body_entered.connect(_on_body_entered)
 	particles.finished.connect(_on_particles_finished)
+	explosion_sprite.animation_finished.connect(explosion_sprite.hide)
 	var parent = get_parent()
 	if parent is Node2D:
 		target_point = parent.global_position
@@ -64,6 +65,8 @@ func _on_body_entered(body: Node2D) -> void:
 	if body.name == "ShipExternalCollision":
 		animated_sprite.visible = false
 		particles.emitting = true
+		explosion_sprite.global_rotation = 0.0
+		explosion_sprite.visible = true
 		explosion_sprite.play("default")
 		_impacted = true
 		impacted_ship.emit()

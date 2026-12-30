@@ -13,6 +13,7 @@ const KEYS := preload("res://assets/HUD/issue controls.png")
 const SHOT_SOUND := preload("res://assets/issues/possible_issues/tempest/assets/sfx/sfx_shoot.wav")
 const WALLS := preload("res://assets/issues/possible_issues/tempest/walls.gdshader")
 const LIGHT := preload("res://assets/issues/possible_issues/tempest/light.gdshader")
+const WALL_TILE := preload("res://assets/issues/possible_issues/tempest/assets/wall_tile.png")
 
 const RED_BARREL := preload("res://assets/issues/possible_issues/barrel invader/barrels/tnt/tnt barrels.png")
 
@@ -41,10 +42,18 @@ const RED := Color("ff4d4f")
 const ORANGE := Color("ffb547")
 const GOLD := Color("ffb547")
 const WORLDS := [
-	{"light": Color("ded4af"), "core": Color("faf7d5")},
-	{"light": Color("36b5f5"), "core": Color("cbdbfc")},
-	{"light": Color("25e9b4"), "core": Color("a9f5dc")},
+	Color("8fe0cc"),
+	Color("9db4ff"),
+	Color("e79bff"),
 ]
+const SUN := [
+	{"size": 1.25, "color": Color("ffb547")},
+	{"size": 0.95, "color": Color("ffd98a")},
+	{"size": 0.6, "color": Color("fff6d8")},
+]
+const WIDEST_SHAFT: float = 216.0
+const FIRST_ROCKS: int = 10
+const WARNING: String = "Don't shoot red"
 
 var way: float = 0.0
 var rush: float = 2.0
@@ -69,6 +78,8 @@ var lights: Array[Dictionary] = []
 var next_wave: float = 0.4
 var next_red: float = 6.0
 var has_met_red: bool = false
+var rocks_sent: int = 0
+var is_warning: bool = false
 var next_shot: float = 0.0
 var chain: int = 0
 var toward_power: int = 0
@@ -97,6 +108,7 @@ func _ready() -> void:
 	space.color = Color.BLACK
 	space.size = Vector2(4096, SCREEN_HEIGHT)
 	_wall_look.shader = WALLS
+	_set_wall("tile", WALL_TILE)
 	_walls.material = _wall_look
 	_walls.draw.connect(_draw_walls)
 	_lights.material = ShaderMaterial.new()
@@ -132,6 +144,8 @@ func advance(delta: float) -> void:
 	_lights.queue_redraw()
 
 func nudge() -> Vector2:
+	if Calm.is_on:
+		return Vector2.ZERO
 	return (nudge_direction * shake * 3.6).round() * _picture.scale.x
 
 func paint_sky() -> void:
@@ -153,7 +167,7 @@ func play(delta: float) -> void:
 
 func on_finish() -> void:
 	for left in rocks:
-		sparks(_place(left.lane, left.depth), 8, [_tint(left.depth, "light"), Color.WHITE], 30)
+		sparks(_place(left.lane, left.depth), 8, [_tint(left.depth), Color.WHITE], 30)
 	rocks.clear()
 	arriving.clear()
 	shots.clear()
@@ -231,7 +245,7 @@ func _send_rocks(delta: float) -> void:
 		var progress := played / duration
 		next_wave = _add_wave(progress) * (1.12 - 0.4 * progress) / (1.0 + level * 0.12)
 	next_red -= delta
-	if next_red <= 0.0 and played < duration - 2.2:
+	if next_red <= 0.0 and rocks_sent >= FIRST_ROCKS and played < duration - 2.2:
 		next_red = RED_WAITS[level] * randf_range(0.8, 1.2)
 		_add_red()
 	for coming in arriving:
@@ -252,22 +266,26 @@ func _send_rocks(delta: float) -> void:
 		})
 		if coming.type == Type.RED and not has_met_red:
 			has_met_red = true
-			_say("Don't shoot red", Color("ff9a8c"), 2.4)
+			_say(WARNING, Color("ff9a8c"), 3.0)
+			is_warning = true
 	arriving = arriving.filter(func(coming): return not coming.gone)
 
 func _add_wave(progress: float) -> float:
 	var lane := randi() % LANES + 0.5
 	var side: int = [-1, 1].pick_random()
-	match randi_range(0, 1 if progress < 0.12 else 5):
+	if rocks_sent < FIRST_ROCKS:
+		_add_rock(lane, 0.0)
+		return 0.85
+	match randi_range(0, 1 if progress < 0.3 else 5):
 		0:
-			for i in 11:
-				_add_rock(lane + i * side, i * (0.17 - 0.04 * progress))
+			for i in 4 + int(5.0 * progress):
+				_add_rock(lane + i * side, i * (0.22 - 0.08 * progress))
 			return 1.8
 		1:
-			for i in 5:
-				_add_rock(lane + i, i * 0.2)
-				_add_rock(lane - i, i * 0.2 + 0.1)
-			return 1.6
+			for i in 2 + int(3.0 * progress):
+				_add_rock(lane + i, i * 0.3)
+				_add_rock(lane - i, i * 0.3 + 0.15)
+			return 1.7
 		2:
 			for i in 4:
 				_add_rock(lane + i * 4, i * 0.32)
@@ -286,6 +304,7 @@ func _add_wave(progress: float) -> float:
 	return 1.7
 
 func _add_rock(lane: float, delay: float, type: Type = Type.PLAIN) -> void:
+	rocks_sent += 1
 	arriving.append({"lane": _wrap(lane), "at": played + delay, "type": type, "gone": false})
 
 ## Red barrels keep to an empty lane, so there is always a way to leave them alone.
@@ -375,7 +394,7 @@ func _break(target: Dictionary) -> void:
 	broken += 1
 	var at := _place(target.lane, target.depth)
 	var zoom := _zoom(target.depth)
-	var color: Color = ORANGE if target.type == Type.ORANGE else _tint(target.depth, "light")
+	var color: Color = ORANGE if target.type == Type.ORANGE else _tint(target.depth)
 	_add_light(target, color)
 	if target.type == Type.ORANGE:
 		explosion(at, EXPLOSION, zoom * 1.5)
@@ -432,12 +451,13 @@ func _say(text: String, color: Color, time: float = 1.1) -> void:
 	message = text
 	message_color = color
 	message_for = time
+	is_warning = false
 
 func _middle() -> Vector2:
 	return Vector2(size.x / 2.0, size.y / 2.0 + 8.0)
 
 func _radius() -> Vector2:
-	return Vector2(maxf(size.x / 2.0 - 48.0, size.x * 0.34), 158.0)
+	return Vector2(minf(WIDEST_SHAFT, size.x / 2.0 - 48.0), 158.0)
 
 func _swing_at(distance: float) -> Vector2:
 	return Vector2(sin(distance * 0.06) * 260.0 + sin(distance * 0.031 + 1.0) * 200.0, cos(distance * 0.05) * 120.0)
@@ -457,19 +477,19 @@ func _world_at(distance: float) -> float:
 		world += smoothstep(0.0, 1.5, distance - gate)
 	return world
 
-func _tint(depth: float, part: String) -> Color:
+func _tint(depth: float) -> Color:
 	var world := _world_at(way + depth)
 	var index := mini(int(world), WORLDS.size() - 1)
-	return WORLDS[index][part].lerp(WORLDS[mini(index + 1, WORLDS.size() - 1)][part], world - index)
+	return WORLDS[index].lerp(WORLDS[mini(index + 1, WORLDS.size() - 1)], world - index)
 
 func _place(lane: float, depth: float) -> Vector2:
 	var angle := lane / LANES * TAU
-	var edge := Vector2.from_angle(angle) * _radius() * (1.0 - 0.07 * cos(angle * 4.0))
+	var edge := Vector2.from_angle(angle) * _radius()
 	var along := Vector2.from_angle(_tilt_at(way + depth))
 	var across := Vector2(-along.y, along.x)
 	var zoom := _zoom(depth)
-	var at := along * edge.dot(along) * (0.52 + 0.48 * zoom)
-	at += across * edge.dot(across) * zoom * (1.0 - 0.88 * smoothstep(0.0, 9.0, depth))
+	var at := along * edge.dot(along) * (0.06 + 0.94 * zoom)
+	at += across * edge.dot(across) * zoom
 	if depth > 0.0:
 		at += (_swing_at(way + depth) - bend) * zoom * 0.55
 	return _middle() + at
@@ -519,7 +539,6 @@ func _light_walls() -> void:
 	waves.resize(8)
 	wave_colors.resize(8)
 	misses.resize(4)
-	_set_wall("screen", size)
 	_set_wall("middle", _middle())
 	_set_wall("radius", _radius())
 	_set_wall("bend", bend)
@@ -543,7 +562,7 @@ func _draw_lights() -> void:
 	_light_points.clear()
 	_light_colors.clear()
 	_light_corners.clear()
-	_light_slit()
+	_light_sun()
 	for shown in _far_to_near(rocks):
 		_light_rock(shown)
 	if _is_ship_visible():
@@ -573,12 +592,6 @@ func _bar(from: Vector2, to: Vector2, color: Color, width: float, strength: floa
 		points.append(from + Vector2.from_angle(angle + PI / 2.0 + i * PI / 4.0) * half)
 	_shape(points, color, strength)
 
-func _blade(from: Vector2, to: Vector2, color: Color, width: float, strength: float, tip: float) -> void:
-	var side := (to - from).normalized().orthogonal() * width / 2.0
-	var start := from.lerp(to, tip)
-	var end := to.lerp(from, tip)
-	_shape([from, start + side, end + side, to, end - side, start - side], color, strength)
-
 func _halo(at: Vector2, radius: float, color: Color, strength: float) -> void:
 	var first := _light_points.size()
 	_light_points.append(at)
@@ -588,14 +601,13 @@ func _halo(at: Vector2, radius: float, color: Color, strength: float) -> void:
 		_light_colors.append(Color(color, 0.0))
 		_light_corners.append_array([first, first + 1 + i, first + 1 + (i + 1) % 16])
 
-func _light_slit() -> void:
-	var direction := Vector2.from_angle(_tilt_at(way + DEEP))
-	var reach := direction * (direction * _radius()).length() * 0.56
-	var color := _tint(DEEP, "light")
-	_blade(hole - reach * 1.2, hole + reach * 1.2, color.lerp(Color("262b42"), 0.35), 26.0, 0.3, 1.0 / 3.0)
-	_blade(hole - reach * 1.15, hole + reach * 1.15, color, 14.0, 0.5, 1.0 / 3.0)
-	_blade(hole - reach * 1.1, hole + reach * 1.1, color, 7.0, 1.0, 1.0 / 4.0)
-	_blade(hole - reach * 1.05, hole + reach * 1.05, _tint(DEEP, "core"), 3.0, 1.0, 1.0 / 8.0)
+func _light_sun() -> void:
+	var wide := absf(_place(0, DEEP).x - _place(LANES / 2.0, DEEP).x) / 2.0
+	for step in SUN:
+		var points := PackedVector2Array()
+		for i in 16:
+			points.append((hole + Vector2.from_angle(TAU * i / 16.0) * wide * step.size).round())
+		_shape(points, step.color, 1.0)
 
 func _rock_zoom(depth: float) -> float:
 	return 1.16 * pow(_zoom(maxf(0.0, depth)), 0.72)
@@ -609,7 +621,7 @@ func _light_rock(shown: Dictionary) -> void:
 		Type.RED:
 			_halo(at, reach, RED, 1.3)
 		_:
-			_halo(at, reach, SHADOW, 1.9)
+			_halo(at, reach, Color("04202e"), 0.7)
 
 func _paint_rock(shown: Dictionary) -> void:
 	var at := _place(shown.lane, maxf(0.0, shown.depth))
@@ -669,7 +681,7 @@ func _light_ship() -> void:
 	var zoom := _ship_zoom()
 	var back := (at - hole).normalized() * zoom
 	var flame := 20.0 + 6.0 * sin(clock * 40.0)
-	_halo(at, 50.0 * zoom, SHADOW, 1.8)
+	_halo(at, 40.0 * zoom, Color("04202e"), 0.7)
 	_bar(at + back * 12.0, at + back * (13.0 + flame * 0.7), color, 11.0 * zoom)
 	_bar(at + back * 12.0, at + back * (13.0 + flame), color.lerp(Color.WHITE, 0.55), 6.0 * zoom)
 	_bar(at + back * 12.0, at + back * (13.0 + flame * 0.8), Color.WHITE, 3.0 * zoom)
@@ -700,9 +712,16 @@ func _paint_words() -> void:
 	if phase == Phase.PLAYING and chain > 4:
 		words(str(chain), hole + Vector2(0, 7), GOLD if chain >= FIVE_GUNS else Color.WHITE, true, 3 if chain >= THREE_GUNS else 2)
 	if message_for > 0.0 and phase == Phase.PLAYING:
-		words(message, Vector2(size.x / 2.0, size.y - 12.0), Color(message_color, minf(1.0, message_for * 3.0)), true, 3)
+		words(message, _message_place(), Color(message_color, minf(1.0, message_for * 3.0)), true, 2 if is_warning else 3)
 	if phase == Phase.READY:
 		_paint_hint()
+
+## The warning about red barrels stays by the ship, where the player is looking.
+func _message_place() -> Vector2:
+	if not is_warning:
+		return Vector2(size.x / 2.0, size.y - 12.0)
+	var place := _place(ship_lane, SHIP_DEPTH) - Vector2(0, 44)
+	return place.clamp(Vector2(90, 54), size - Vector2(90, 50))
 
 func _hint_place() -> Vector2:
 	return Vector2(maxf(8.0, _middle().x - 214.0), _middle().y - 24.0).round()

@@ -1,45 +1,44 @@
 class_name SpaceRace extends Node2D
 
-## The leaderboard as a race around the moon: the top three fly rockets and you are the astronaut on the outer path.
+## The leaderboard as a race around the broken planet: the top three fly rockets and you are the astronaut on the outer path.
 
 const BOARD := Vector2(664, 373)
 const LEAST_WIDTH: float = 511.0
 const PIXELS_PER_UNIT: float = 3.75
-const STAR_SPEED: float = 2.0
-const LIST_AREA := Rect2(28, 20, 284, 353)
-const DUST_FROM: float = 312.0
-const DUST_FADE: float = 130.0
 
-const MOON := preload("res://assets/internal ship/moon.png")
-const MOON_PLACE := Vector2(588, 58)
-const MOST_LEFT_MOON: float = 510.0
-const PATHS: Array[float] = [164.0, 196.0, 228.0]
+const SKY := preload("res://assets/game over/race_sky.png")
+const PLANET_PLACE := Vector2(560, 96)
+const MOST_LEFT_PLANET: float = 510.0
+const PATHS: Array[float] = [164.0, 195.0, 228.0]
 const YOUR_PATH: float = 262.0
 
 const ROCKETS := preload("res://assets/game over/rockets.png")
-const ROCKET_SIZE := Vector2(9, 10)
-const ROCKET_ZOOM: float = 2.0
+const ROCKET_SIZE := Vector2(36, 36)
 const ROCKET_ANGLES: Array[float] = [158.0, 126.0, 96.0]
-const ROCKET_TURNS: Array[float] = [0.0, 0.0, -PI / 2.0]
 const ROCKET_COLORS: Array[Color] = [Color("ffb547"), Color("f7f8f8"), Color("36b5f5")]
 const ROCKET_EDGE: float = 42.0
 const SWAY: float = 1.5
 const LONGEST_NAME: int = 12
 
+const TRAIL_START: float = 7.0
 const TRAIL_LENGTH: float = 36.0
 const TRAIL_STEP: float = 2.8
 const TRAIL_SPEED: float = 3.0
 const TRAIL_THIN_FROM: float = 17.0
 
-const LANDING := Vector2(-46, 43)
-const WINNER_NAME := Vector2(-87, 40)
-const FLAG := Vector2(-67, 30)
+## The winner stands on the largest piece that broke off the planet.
+const ROCK := Vector2(-112, 18)
+const ROCK_LAYERS := [
+	[Vector2(0, 0), Vector2(48, 14), Color("1c1c74")],
+	[Vector2(4, 14), Vector2(39, 4), Color("15154f")],
+	[Vector2(0, 0), Vector2(48, 4), Color("5b88f6")],
+	[Vector2(44, 0), Vector2(4, 14), Color("f4456a")],
+]
+const LANDED_ROCKET: int = 3
+const LANDING := Vector2(17, -18)
+const FLAG := Vector2(35, -22)
 const FLAG_POLE: float = 22.0
-const GROUND: float = 53.0
-const GROUND_LINE := Vector2(-54, 17)
-const GROUND_DOTS: Array[float] = [-71.0, -62.0, -57.0, -35.0, -30.0]
-const GROUND_COLOR := Color("394c62")
-const GROUND_DOT_COLOR := Color("626d83")
+const WINNER_NAME := Vector2(-6, -13)
 
 const ASTRONAUT := preload("res://assets/astronaut/sprites/halting.png")
 const ASTRONAUT_PART := Rect2(0, 0, 118, 91)
@@ -54,19 +53,12 @@ var leaders: Array[String] = []
 var is_finished: bool = false
 var your_place: String = ""
 var clock: float = 0.0
-var paths: Texture2D
 var unit: float
 var view: Vector2
 var start: Vector2
-var moon: Vector2
+var planet: Vector2
 
 func _ready() -> void:
-	var half := int(YOUR_PATH) + 4
-	var image := Image.create_empty(half * 2, half * 2, false, Image.FORMAT_RGBA8)
-	for radius in PATHS:
-		DrawnSky.draw_path(image, radius, false)
-	DrawnSky.draw_path(image, YOUR_PATH, true)
-	paths = ImageTexture.create_from_image(image)
 	_fit_screen()
 
 func _process(delta: float) -> void:
@@ -82,19 +74,15 @@ func _fit_screen() -> void:
 	var screen := get_viewport_rect().size
 	unit = minf(screen.x / LEAST_WIDTH, screen.y / BOARD.y)
 	view = screen / unit
-	start = ((view - BOARD) / 2.0).max(Vector2.ZERO).round()
-	moon = start + Vector2(clampf(view.x - start.x - BOARD.x + MOON_PLACE.x, MOST_LEFT_MOON, MOON_PLACE.x), MOON_PLACE.y)
+	start = Vector2(roundf(maxf(0.0, view.x - BOARD.x) / 2.0), 0)
+	planet = start + Vector2(clampf(view.x - start.x - BOARD.x + PLANET_PLACE.x, MOST_LEFT_PLANET, PLANET_PLACE.x), PLANET_PLACE.y)
 	leaderboard.position = start * unit
 	leaderboard.scale = Vector2.ONE * unit / PIXELS_PER_UNIT
 
 func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * unit)
-	draw_rect(Rect2(Vector2.ZERO, view), Color.BLACK)
-	_draw_dust()
-	DrawnSky.draw_stars(self, view, Vector2(0, clock * STAR_SPEED))
-	draw_texture(paths, moon - paths.get_size() / 2.0)
-	draw_texture(MOON, moon - MOON.get_size() / 2.0)
-	draw_rect(Rect2(start + LIST_AREA.position, LIST_AREA.size), Color.BLACK)
+	Place.draw_layer(self, view, SKY, Place.LEFT + PLANET_PLACE.x - planet.x)
+	draw_rect(Rect2(0, BOARD.y, view.x, maxf(0.0, view.y - BOARD.y)), PixelInk.SHADE)
 	draw_set_transform(Vector2.ZERO)
 	var ink := PixelInk.new(self, unit)
 	for i in leaders.size():
@@ -105,18 +93,11 @@ func _draw() -> void:
 	if has_new_score:
 		_draw_you(ink)
 
-func _draw_dust() -> void:
-	DrawnSky.draw_dust(self, view, Vector2(0, clock * STAR_SPEED * DrawnSky.DUST_SPEED))
-	var from := start.x + DUST_FROM
-	draw_rect(Rect2(0, 0, from, view.y), Color.BLACK)
-	var corners := PackedVector2Array([Vector2(from, 0), Vector2(from + DUST_FADE, 0), Vector2(from + DUST_FADE, view.y), Vector2(from, view.y)])
-	draw_polygon(corners, PackedColorArray([Color.BLACK, Color(Color.BLACK, 0), Color(Color.BLACK, 0), Color.BLACK]))
-
 func _place_on(path: float, degrees: float) -> Vector2:
-	return (moon + Vector2.from_angle(deg_to_rad(degrees)) * path).round()
+	return (planet + Vector2.from_angle(deg_to_rad(degrees)) * path).round()
 
 func _angle_of(index: int) -> float:
-	var edge := clampf((view.x - ROCKET_EDGE - moon.x) / PATHS[index], -1.0, 1.0)
+	var edge := clampf((view.x - ROCKET_EDGE - planet.x) / PATHS[index], -1.0, 1.0)
 	var sway := 0.0 if is_finished else sin(clock * 0.5 + index * 2.0) * SWAY
 	return maxf(ROCKET_ANGLES[index], rad_to_deg(acos(edge))) + sway
 
@@ -129,36 +110,33 @@ func _draw_rocket(ink: PixelInk, index: int) -> void:
 	_stamp_rocket(index, at)
 	var place := str(index + 1) + Rank.get_ordinal_suffix(index + 1)
 	if index == 0:
-		_write_before(ink, place, leaders[index], at + Vector2(-18, -3), color)
+		_write_before(ink, place, leaders[index], at + Vector2(-22, -3), color)
 		return
-	ink.block(at + Vector2(0, 16), Vector2(ink.width(leaders[index], 1.0) + 4.0, 22), Color.BLACK)
-	ink.words(place, at + Vector2(2, 24), color, 1.0)
-	ink.words(leaders[index], at + Vector2(2, 35), PixelInk.ICE, 1.0)
+	ink.words(place, at + Vector2(-34, 24), color, 1.0)
+	ink.words(leaders[index], at + Vector2(-34, 35), PixelInk.ICE, 1.0)
 
 func _draw_trail(ink: PixelInk, index: int, angle: float) -> void:
-	var behind := 5.0 + fposmod(clock * TRAIL_SPEED, TRAIL_STEP)
+	var behind := TRAIL_START + fposmod(clock * TRAIL_SPEED, TRAIL_STEP)
 	while behind < TRAIL_LENGTH:
 		var size := 2.0 if behind < TRAIL_THIN_FROM else 1.0
 		ink.block(_place_on(PATHS[index], angle - behind), Vector2(size, size), ROCKET_COLORS[index])
 		behind += TRAIL_STEP
 
 func _stamp_rocket(index: int, at: Vector2) -> void:
-	draw_set_transform(at * unit, ROCKET_TURNS[index], Vector2.ONE * unit * ROCKET_ZOOM)
-	draw_texture_rect_region(ROCKETS, Rect2(-ROCKET_SIZE / 2.0, ROCKET_SIZE), Rect2(Vector2(index * ROCKET_SIZE.x, 0), ROCKET_SIZE))
-	draw_set_transform(Vector2.ZERO)
+	draw_texture_rect_region(ROCKETS, Rect2((at - ROCKET_SIZE / 2.0) * unit, ROCKET_SIZE * unit), Rect2(Vector2(index * ROCKET_SIZE.x, 0), ROCKET_SIZE))
 
 func _draw_winner(ink: PixelInk) -> void:
 	var gold := ROCKET_COLORS[0]
-	var flag := moon + FLAG
+	var rock := planet + ROCK
+	for layer in ROCK_LAYERS:
+		ink.block(rock + layer[0], layer[1], layer[2])
+	var flag := rock + FLAG
 	ink.block(flag, Vector2(1, FLAG_POLE), ROCKET_COLORS[1])
 	ink.block(flag + Vector2(1, 0), Vector2(11, 7), gold)
 	for y in [0, 5]:
 		ink.block(flag + Vector2(12, y), Vector2(2, 2), gold)
-	ink.block(moon + Vector2(GROUND_LINE.x, GROUND), Vector2(GROUND_LINE.y, 1), GROUND_COLOR)
-	for x in GROUND_DOTS:
-		ink.block(moon + Vector2(x, GROUND), Vector2(2, 1), GROUND_DOT_COLOR)
-	_stamp_rocket(0, moon + LANDING)
-	_write_before(ink, "1st", leaders[0], moon + WINNER_NAME, gold)
+	_stamp_rocket(LANDED_ROCKET, rock + LANDING)
+	_write_before(ink, "1st", leaders[0], rock + WINNER_NAME, gold)
 
 func _draw_you(ink: PixelInk) -> void:
 	var at := _place_on(YOUR_PATH, YOUR_ANGLE + sin(clock * 0.4) * SWAY)

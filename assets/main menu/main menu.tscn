@@ -1,11 +1,13 @@
-[gd_scene load_steps=96 format=3 uid="uid://e3terh5nct76"]
+[gd_scene format=3 uid="uid://e3terh5nct76"]
 
+[ext_resource type="Script" path="res://assets/main menu/options_board.gd" id="options_board"]
+[ext_resource type="Texture2D" path="res://assets/internal ship/ship_on.png" id="ship_on"]
+[ext_resource type="Shader" path="res://assets/astronaut/lit.gdshader" id="lit"]
 [ext_resource type="Script" path="res://assets/environment/drawn_sky.gd" id="30_sky"]
-[ext_resource type="Texture2D" path="res://assets/internal ship/moon.png" id="31_moon"]
+[ext_resource type="Texture2D" path="res://assets/environment/ship_sky.png" id="31_sky_picture"]
 [ext_resource type="Script" uid="uid://cyvhedqbrq845" path="res://assets/main menu/main_menu.gd" id="1_plx4y"]
 [ext_resource type="PackedScene" uid="uid://do5khegs2en1m" path="res://assets/main menu/transition_screen.tscn" id="2_5x655"]
-[ext_resource type="Texture2D" uid="uid://cqu457qyich1c" path="res://assets/main menu/interior.png" id="3_gg27b"]
-[ext_resource type="Script" uid="uid://ccka2jdoupg3" path="res://assets/main menu/main menu camera.gd" id="3_k5jlq"]
+[ext_resource type="Script" path="res://assets/main menu/still_camera.gd" id="3_k5jlq"]
 [ext_resource type="FontFile" uid="uid://bxyhcqr4at0jk" path="res://fonts/munro-small.ttf" id="5_tf0ie"]
 [ext_resource type="Texture2D" uid="uid://cif0qsjolivhl" path="res://assets/main menu/game logo.png" id="7_8kyfx"]
 [ext_resource type="Script" uid="uid://cxony63smiav4" path="res://assets/main menu/menu_astronaut.gd" id="7_gg27b"]
@@ -25,104 +27,11 @@
 [ext_resource type="AudioStream" uid="uid://diagdagsrtodi" path="res://assets/audio/FX/menu hover.ogg" id="18_q7ux3"]
 [ext_resource type="AudioStream" uid="uid://yj7lrhkcguwh" path="res://assets/audio/FX/menu click.ogg" id="19_rlsq6"]
 
-[sub_resource type="AtlasTexture" id="AtlasTexture_k5jlq"]
-atlas = ExtResource("3_gg27b")
-region = Rect2(0, 0, 370, 490)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_wyofo"]
-atlas = ExtResource("3_gg27b")
-region = Rect2(370, 0, 370, 490)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_8kyfx"]
-atlas = ExtResource("3_gg27b")
-region = Rect2(740, 0, 370, 490)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_aqpky"]
-atlas = ExtResource("3_gg27b")
-region = Rect2(1110, 0, 370, 490)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_khru5"]
-atlas = ExtResource("3_gg27b")
-region = Rect2(1480, 0, 370, 490)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_5vnd3"]
-atlas = ExtResource("3_gg27b")
-region = Rect2(1850, 0, 370, 490)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_03fpy"]
-atlas = ExtResource("3_gg27b")
-region = Rect2(2220, 0, 370, 490)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_hbnyu"]
-atlas = ExtResource("3_gg27b")
-region = Rect2(2590, 0, 370, 490)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_4il1l"]
-atlas = ExtResource("3_gg27b")
-region = Rect2(2960, 0, 370, 490)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_k0scp"]
-atlas = ExtResource("3_gg27b")
-region = Rect2(3330, 0, 370, 490)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_qgp4v"]
-atlas = ExtResource("3_gg27b")
-region = Rect2(3700, 0, 370, 490)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_q7ux3"]
-atlas = ExtResource("3_gg27b")
-region = Rect2(4070, 0, 370, 490)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_rlsq6"]
-atlas = ExtResource("3_gg27b")
-region = Rect2(4440, 0, 370, 490)
-
-[sub_resource type="SpriteFrames" id="SpriteFrames_fefhc"]
-animations = [{
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_k5jlq")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_wyofo")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_8kyfx")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_aqpky")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_khru5")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_5vnd3")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_03fpy")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_hbnyu")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_4il1l")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_k0scp")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_qgp4v")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_q7ux3")
-}, {
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_rlsq6")
-}],
-"loop": true,
-"name": &"default",
-"speed": 7.0
-}]
+[sub_resource type="ShaderMaterial" id="Lit"]
+shader = ExtResource("lit")
+shader_parameter/lamp = Vector2(-0.5, -0.8)
+shader_parameter/lamp_color = Color(0.478, 0.847, 1, 1)
+shader_parameter/shade = Color(0.478, 0.471, 0.847, 1)
 
 [sub_resource type="Gradient" id="Gradient_gg27b"]
 offsets = PackedFloat32Array(0, 0.0603248, 0.50116, 0.944316, 1)
@@ -174,12 +83,6 @@ normal = Vector2(-1, 0)
 
 [sub_resource type="WorldBoundaryShape2D" id="WorldBoundaryShape2D_k5jlq"]
 normal = Vector2(0, 1)
-
-[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_q7ux3"]
-bounce = 5000.0
-
-[sub_resource type="RectangleShape2D" id="RectangleShape2D_fefhc"]
-size = Vector2(40, 1)
 
 [sub_resource type="CapsuleShape2D" id="CapsuleShape2D_gg27b"]
 radius = 7.0
@@ -476,9 +379,7 @@ script = ExtResource("1_plx4y")
 
 [node name="Sky" type="Node2D" parent="."]
 script = ExtResource("30_sky")
-picture = ExtResource("31_moon")
-picture_place = Vector2(690, 60)
-star_speed = 0.0
+place = ExtResource("31_sky_picture")
 
 [node name="Transition Screen" parent="." instance=ExtResource("2_5x655")]
 start_dark = true
@@ -490,18 +391,21 @@ zoom = Vector2(9.8, 9.8)
 process_callback = 0
 position_smoothing_enabled = true
 script = ExtResource("3_k5jlq")
-margin = Vector2(17, 15)
+margin = Vector2(6, 4)
 
 [node name="Ship" type="Node2D" parent="."]
 
-[node name="Body" type="AnimatedSprite2D" parent="Ship"]
+[node name="Body" type="Node2D" parent="Ship"]
 position = Vector2(2, 2)
-sprite_frames = SubResource("SpriteFrames_fefhc")
-autoplay = "default"
-frame_progress = 0.0504215
+
+[node name="Paint" type="Sprite2D" parent="Ship/Body"]
+texture_filter = 1
+light_mask = 0
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("ship_on")
 
 [node name="Logo" type="Sprite2D" parent="Ship/Body"]
-modulate = Color(0.541176, 0.666667, 0.752941, 1)
+modulate = Color(0.733333, 1, 0.964706, 1)
 position = Vector2(47, -31)
 scale = Vector2(0.08, 0.08)
 texture = ExtResource("7_8kyfx")
@@ -612,34 +516,6 @@ theme_override_colors/font_color = Color(0.968627, 0.972549, 0.972549, 1)
 text = "Options"
 icon_alignment = 1
 
-[node name="Music" type="Button" parent="Ship/Control/Node2D"]
-offset_left = -61.0
-offset_top = -2.0
-offset_right = 33.85
-offset_bottom = 30.0
-scale = Vector2(0.365, 0.445)
-focus_neighbor_bottom = NodePath("../SFX")
-mouse_default_cursor_shape = 2
-theme = SubResource("Theme_tf0ie")
-theme_type_variation = &"FlatButton"
-theme_override_colors/font_color = Color(0.968627, 0.972549, 0.972549, 1)
-text = "Music: ON"
-icon_alignment = 1
-
-[node name="SFX" type="Button" parent="Ship/Control/Node2D"]
-offset_left = -61.0
-offset_top = 8.0
-offset_right = 33.85
-offset_bottom = 40.0
-scale = Vector2(0.365, 0.445)
-focus_neighbor_top = NodePath("../Music")
-mouse_default_cursor_shape = 2
-theme = SubResource("Theme_tf0ie")
-theme_type_variation = &"FlatButton"
-theme_override_colors/font_color = Color(0.968627, 0.972549, 0.972549, 1)
-text = "SFX: ON"
-icon_alignment = 1
-
 [node name="TextureRect" type="TextureRect" parent="Ship/Control/Node2D"]
 modulate = Color(0.0392157, 0.298039, 0.627451, 1)
 show_behind_parent = true
@@ -686,14 +562,6 @@ shape = SubResource("WorldBoundaryShape2D_gg27b")
 position = Vector2(0, -40)
 shape = SubResource("WorldBoundaryShape2D_k5jlq")
 
-[node name="ForbiddenArea3" type="StaticBody2D" parent="."]
-position = Vector2(52, -5)
-physics_material_override = SubResource("PhysicsMaterial_q7ux3")
-
-[node name="CollisionShape2D" type="CollisionShape2D" parent="ForbiddenArea3"]
-position = Vector2(-2, 18.5)
-shape = SubResource("RectangleShape2D_fefhc")
-
 [node name="Astronaut" type="RigidBody2D" parent="."]
 position = Vector2(0, 63)
 gravity_scale = 0.0
@@ -712,6 +580,7 @@ shape = SubResource("CapsuleShape2D_gg27b")
 position = Vector2(-4, -3)
 
 [node name="Sprite" type="AnimatedSprite2D" parent="Astronaut/SpriteContainer"]
+material = SubResource("Lit")
 position = Vector2(-11, -5)
 scale = Vector2(0.51, 0.51)
 sprite_frames = SubResource("SpriteFrames_03fpy")
@@ -745,6 +614,15 @@ bus = &"Sound FX"
 
 [node name="CanvasLayer" type="CanvasLayer" parent="."]
 
+[node name="OptionsBoard" type="Control" parent="CanvasLayer"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("options_board")
+
 [node name="VHS" type="TextureRect" parent="CanvasLayer"]
 material = SubResource("ShaderMaterial_qgp4v")
 anchors_preset = 15
@@ -774,8 +652,6 @@ metadata/_edit_use_anchors_ = true
 [connection signal="mouse_entered" from="Ship/Control/Node2D/Options" to="." method="_on_hover_options"]
 [connection signal="mouse_exited" from="Ship/Control/Node2D/Options" to="." method="_on_unhover_options"]
 [connection signal="pressed" from="Ship/Control/Node2D/Options" to="." method="_on_click_options"]
-[connection signal="pressed" from="Ship/Control/Node2D/Music" to="." method="_on_music_pressed"]
-[connection signal="pressed" from="Ship/Control/Node2D/SFX" to="." method="_on_sfx_pressed"]
 [connection signal="focus_entered" from="Ship/Control/Source/LinkButton" to="Ship/Control/Source" method="_on_link_button_focus_entered"]
 [connection signal="focus_exited" from="Ship/Control/Source/LinkButton" to="Ship/Control/Source" method="_on_link_button_focus_exited"]
 [connection signal="mouse_entered" from="Ship/Control/Source/LinkButton" to="Ship/Control/Source" method="_on_link_button_mouse_entered"]

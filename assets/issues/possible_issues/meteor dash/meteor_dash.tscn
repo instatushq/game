@@ -1,28 +1,29 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" uid="uid://5xn2u6ui2yf" path="res://assets/issues/issue.gd" id="1_issue"]
 [ext_resource type="Script" path="res://assets/issues/possible_issues/meteor dash/meteor_dash.gd" id="2_game"]
 [ext_resource type="PackedScene" uid="uid://byp1l7l26b54t" path="res://assets/issues/issue countdown.tscn" id="3_countdown"]
+[ext_resource type="Texture2D" path="res://assets/issues/possible_issues/shared/places/dash.png" id="place_far"]
 
 [node name="meteor dash" type="Node2D"]
 script = ExtResource("1_issue")
 title = "Meteor dash"
 how_to = "Dash through the rocks"
+cause = "Queries are stuck"
 seconds = 45
 power = 25
 track = "meteor-dash"
 hide_vignette = true
-uses_mouse = true
+keys = Array[StringName]([&"mouse"])
 hp_revive_per_issue_segment = 1
 hp_loss_per_issue_segment_failed = 4
 
 [node name="Game" type="Node2D" parent="."]
 script = ExtResource("2_game")
+backdrop = Array[Texture2D]([ExtResource("place_far")])
+mote_color = Color(1.000, 0.604, 0.361, 1)
+mote_wind = Vector2(3, -9)
 duration = 45.0
-paths = Vector3(240, 330, 430)
-path_marks = Vector2(5.6, 5.25)
-paths_center = Vector2(-40, 470)
-paths_on_right = false
 
 [node name="Camera2D" type="Camera2D" parent="."]
 

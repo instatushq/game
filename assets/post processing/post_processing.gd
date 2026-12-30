@@ -14,4 +14,4 @@ func toggle_vignette(toggled: bool):
 	game_vignette.visible = not toggled
 
 func shake(toggled: bool) -> void:
-	animation_player.play("play" if toggled else "stop")
+	animation_player.play("play" if toggled and not Calm.is_on else "stop")

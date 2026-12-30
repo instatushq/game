@@ -5,17 +5,33 @@ const GEMS := [
 	preload("res://assets/debris/fuel rocks/textures/fuel gem2.png"),
 	preload("res://assets/debris/fuel rocks/textures/fuel gem3.png"),
 ]
-const POWER_BY_COUNT := [0, 1, 3, 5, 7, 10]
-const LINE_LENGTH: int = 150
+const GOLD_GEM := preload("res://assets/issues/possible_issues/fuel loop/gold_gem.png")
+const BLACK_HOLE := preload("res://assets/issues/possible_issues/fuel loop/black_hole.gdshader")
+const DISC_PACE: float = 0.34
+const SWAY: float = 0.03
+const SWAY_PACE: float = 0.45
+const POWER_BY_COUNT := [0, 1, 2, 3, 4, 6]
+## How many crystals the hole eats before it grows.
+const MEALS: Array[int] = [5, 10, 16]
+const HOLE_SIZES: Array[float] = [0.66, 0.84, 1.02, 1.2]
+const HOLE_HEATS: Array[float] = [-0.16, -0.04, 0.08, 0.24]
+const HOLE_IN_PICTURE := Vector2(430, 149)
+const METER_RADIUS: float = 88.0
+const GOLD_WORTH: int = 3
+const GROWTH_POWER: Array[int] = [3, 4, 6]
+const FLIGHT_TIME: float = 0.6
+const FIRST_FIRE: float = 11.0
+const SNAP: float = 30.0
+const SNAP_TURN: float = 4.6
+const LINE_LENGTH: int = 170
 const LINE_STEP: float = 5.0
-const TOUCH: float = 10.0
-const TURN: float = 10.5
+const TOUCH: float = 16.0
+const TURN: float = 12.0
 const EDGE_ZONE: float = 60.0
 const EDGE_PULL: float = 45.0
 const SWEEP_PACE: float = 350.0
 const EDGE_CATCH: float = 24.0
 const SWEEP_TURN: float = 7.0
-const SKY_SHADER := preload("res://assets/issues/possible_issues/fuel loop/whirlpool_sky.gdshader")
 const MAX_WHIRLS: int = 3
 const WHIRL_LIMIT: float = 120.0
 const FULL_WHIRL: int = 5
@@ -31,12 +47,17 @@ var fires: Array[Dictionary] = []
 var rocks: Array[Dictionary] = []
 var shapes: Array[Dictionary] = []
 var next_gems: float = 1.5
-var next_fire: float = 5.0
+var next_fire: float = FIRST_FIRE
+var stage: int = 0
+var eaten: int = 0
+var flying: Array[Dictionary] = []
+var hole_size: float = HOLE_SIZES[0]
+var hole_heat: float = HOLE_HEATS[0]
+var gulp: float = 0.0
+var wave: float = INF
 var has_looped: bool = false
 var whirls: Array[Dictionary] = []
 var streaks: Array[Dictionary] = []
-var stars: Array[Dictionary] = []
-var turn: float = 0.0
 var sweep: float = 0.0
 var is_swept: bool = false
 var is_sheltered: bool = false
@@ -45,17 +66,20 @@ var start_at: Vector2
 var hint_at: Vector2
 var hint_radius: float = 84.0
 var crystals: int = 0
-var _sky := ColorRect.new()
 var pointer_was: Vector2 = Vector2.INF
+var disc_turned: float = 0.0
+
+var _sky := Node2D.new()
+var _black_hole := ShaderMaterial.new()
 
 func _ready() -> void:
 	super()
 	good_round = 1.5
-	var material := ShaderMaterial.new()
-	material.shader = SKY_SHADER
-	_sky.material = material
-	_viewport.add_child(_sky)
-	_viewport.move_child(_sky, 0)
+	_black_hole.shader = BLACK_HOLE
+	_sky.material = _black_hole
+	_sky.show_behind_parent = true
+	_sky.draw.connect(func() -> void: Place.draw(_sky, size, backdrop))
+	_canvas.add_child(_sky)
 
 func setup() -> void:
 	issue.draw_signs = _draw_demo_sign
@@ -74,9 +98,7 @@ func setup() -> void:
 		{"at": _around(206, -0.75), "turn": -0.7, "kind": 3},
 	]
 	for i in 100:
-		streaks.append({"far": randf(), "angle": randf() * TAU, "length": randf_range(0.03, 0.1), "strength": randf_range(0.12, 0.38), "color": [Color("0a4ca0"), Color("2684ce"), Color("394c62")][i % 3]})
-	for i in 60:
-		stars.append({"far": sqrt(randf()), "angle": randf() * TAU, "look": i})
+		streaks.append({"far": randf(), "angle": randf() * TAU, "length": randf_range(0.03, 0.1), "strength": randf_range(0.12, 0.38), "color": [Color("ff7a4a"), Color("c0246a"), Color("8a2f9a")][i % 3]})
 
 func _middle() -> Vector2:
 	return (size / 2.0).floor()
@@ -97,7 +119,15 @@ func _current(at: Vector2) -> Vector2:
 
 func _turn_sky(delta: float) -> void:
 	var surge := 1.0 + sweep
-	turn += 0.42 * _spin() * surge * delta
+	disc_turned += DISC_PACE * _spin() * surge * delta
+	_black_hole.set_shader_parameter("turned", disc_turned)
+	_black_hole.set_shader_parameter("sway", sin(clock * SWAY_PACE) * SWAY)
+	gulp = move_toward(gulp, 0.0, delta * 3.0)
+	hole_size = lerpf(hole_size, HOLE_SIZES[stage], 1.0 - exp(-4.0 * delta))
+	hole_heat = lerpf(hole_heat, HOLE_HEATS[stage], 1.0 - exp(-4.0 * delta))
+	_black_hole.set_shader_parameter("size", hole_size * (1.0 + 0.07 * gulp))
+	_black_hole.set_shader_parameter("warmth", hole_heat + 0.12 * gulp)
+	_sky.queue_redraw()
 	for streak in streaks:
 		streak.angle += _turning(streak.far * size.length() / 2.0) * surge * delta
 
@@ -114,6 +144,7 @@ func advance(delta: float) -> void:
 	if phase == Phase.FINISHED:
 		_turn_sky(delta)
 		_run_whirls(delta)
+		_feed(delta)
 		_age_shapes(delta)
 
 func play(delta: float) -> void:
@@ -123,6 +154,8 @@ func play(delta: float) -> void:
 	_add_more(delta)
 	_drift(delta)
 	_run_whirls(delta)
+	_feed(delta)
+	_spread_wave(delta)
 	_age_shapes(delta)
 
 func _age_shapes(delta: float) -> void:
@@ -186,6 +219,20 @@ func _try_closing() -> void:
 		if touching or Geometry2D.segment_intersects_segment(line[last - 1], line[last], line[i - 1], line[i]) != null:
 			_close_circle(line.slice(i))
 			return
+	_snap_shut()
+
+## A circle that is almost closed closes by itself.
+func _snap_shut() -> void:
+	var last := line.size() - 1
+	var turned := 0.0
+	var before := line[last] - line[last - 1]
+	for i in range(last - 2, 0, -2):
+		var step := line[i + 1] - line[i]
+		turned += step.angle_to(before)
+		before = step
+		if absf(turned) > SNAP_TURN and line[i].distance_to(line[last]) < SNAP:
+			_close_circle(line.slice(i))
+			return
 
 func _close_circle(shape: PackedVector2Array) -> void:
 	line = PackedVector2Array([hero_at])
@@ -236,7 +283,7 @@ func _is_inside(whirl: Dictionary, shape: PackedVector2Array) -> bool:
 func _pull_in(gem: Dictionary, whirl: Dictionary) -> void:
 	gem.gone = true
 	var offset: Vector2 = gem.at - whirl.at
-	whirl.gems.append({"far": offset.length(), "from": maxf(offset.length(), 20.0), "angle": offset.angle(), "turn": gem.turn, "kind": gem.kind})
+	whirl.gems.append({"far": offset.length(), "from": maxf(offset.length(), 20.0), "angle": offset.angle(), "turn": gem.turn, "kind": gem.kind, "gold": gem.gold})
 
 func _run_whirls(delta: float) -> void:
 	for whirl in whirls:
@@ -278,8 +325,48 @@ func _swallow(whirl: Dictionary, delta: float) -> void:
 		if gem.far < 6.0:
 			whirl.swallowed += 1
 			sparks(whirl.at, 6, [LIGHT_TEAL, Color("25e9b4")], 26)
+			flying.append({"from": whirl.at, "kind": gem.kind, "gold": gem.gold, "age": -0.1 * flying.size(), "bend": randf_range(40, 90)})
 			sound("move", 1.0 + mini(whirl.swallowed, 6) * 0.12, -8.0)
 	whirl.gems = whirl.gems.filter(func(gem): return gem.far >= 6.0)
+
+func _hole_at() -> Vector2:
+	return HOLE_IN_PICTURE - Vector2(Place.LEFT + Place.MIDDLE - roundf(size.x / 2.0), 0)
+
+## Caught crystals fly into the black hole, which grows once it has had enough of them.
+func _feed(delta: float) -> void:
+	for crystal in flying:
+		crystal.age += delta
+		if crystal.age < FLIGHT_TIME:
+			continue
+		gulp = 1.0
+		sound("move", 0.55 + 0.05 * mini(eaten, 12), -6.0)
+		if stage < MEALS.size():
+			eaten += GOLD_WORTH if crystal.gold else 1
+	flying = flying.filter(func(crystal): return crystal.age < FLIGHT_TIME)
+	if stage < MEALS.size() and eaten >= MEALS[stage] and phase == Phase.PLAYING:
+		_grow_hole()
+
+func _grow_hole() -> void:
+	var power := GROWTH_POWER[stage]
+	stage += 1
+	eaten = 0
+	gulp = 1.0
+	wave = 0.0
+	shake = maxf(shake, 0.5)
+	sound("blast", 0.7, -5.0)
+	bonus(power, "The hole is full" if stage == MEALS.size() else "The hole grows", _hole_at() + Vector2(0, 40))
+	for i in stage + 1:
+		_add_gem(_hole_at() + Vector2.from_angle(randf_range(-0.7, 1.4)) * randf_range(130, 210), Vector2.from_angle(randf() * TAU) * 14.0, true)
+
+## The wave from a growing hole puts out every meteor it passes.
+func _spread_wave(delta: float) -> void:
+	if wave > size.x * 1.2:
+		return
+	wave += 620.0 * delta
+	for moving in fires:
+		if not moving.gone and moving.at.distance_to(_hole_at()) < wave:
+			moving.gone = true
+			sparks(moving.at, 24, FLAME, 46)
 
 func _pay(whirl: Dictionary) -> void:
 	whirl.closing = true
@@ -295,7 +382,7 @@ func _pay(whirl: Dictionary) -> void:
 func _break_whirl(whirl: Dictionary) -> void:
 	for gem in whirl.gems:
 		var way := Vector2.from_angle(gem.angle)
-		_add_gem(whirl.at + way * maxf(gem.far, 34.0), way * 26.0)
+		_add_gem(whirl.at + way * maxf(gem.far, 34.0), way * 26.0, gem.gold)
 	sparks(whirl.at, 26, [LIGHT_TEAL, Color("ffb547"), Color("ff4d4f")], 46)
 	sound("move", 0.6, -6.0)
 	_pay(whirl)
@@ -303,31 +390,32 @@ func _break_whirl(whirl: Dictionary) -> void:
 func _add_more(delta: float) -> void:
 	next_gems -= delta
 	next_fire -= delta
-	if next_gems <= 0.0 and gems.size() < 11:
-		next_gems = lerpf(3.4, 2.3, played / duration)
+	if next_gems <= 0.0 and gems.size() < 11 + stage * 2:
+		next_gems = [2.9, 2.5, 2.1, 1.8][stage]
 		var middle := Vector2(randf_range(90, size.x - 90), randf_range(90, size.y - 90))
 		for tries in 8:
 			if middle.distance_to(hero_at) > 90.0:
 				break
 			middle = Vector2(randf_range(90, size.x - 90), randf_range(90, size.y - 90))
-		for i in randi_range(1, 4):
-			_add_gem(middle + Vector2(randf_range(-46, 46), randf_range(-40, 40)))
+		for i in randi_range(2, 4):
+			var is_gold := stage > 0 and i == 0 and randf() < 0.3
+			_add_gem(middle + Vector2(randf_range(-46, 46), randf_range(-40, 40)), Vector2.from_angle(randf() * TAU) * randf_range(4, 10), is_gold)
 	if next_fire <= 0.0:
-		var pace: float = by_level([3.6, 2.8, 2.1, 1.8])
+		var pace: float = by_level([4.4, 3.4, 2.7, 2.2])
 		next_fire = lerpf(pace, pace * 0.6, played / duration)
 		_add_fire()
 
-func _add_gem(at: Vector2, speed := Vector2.from_angle(randf() * TAU) * randf_range(4, 10)) -> void:
+func _add_gem(at: Vector2, speed := Vector2.from_angle(randf() * TAU) * randf_range(4, 10), is_gold: bool = false) -> void:
 	for gem in gems:
 		if gem.at.distance_to(at) < 26:
 			return
-	gems.append({"at": at, "speed": speed, "kind": randi() % 3, "turn": randf() * TAU, "gone": false})
+	gems.append({"at": at, "speed": speed, "kind": randi() % 3, "turn": randf() * TAU, "gold": is_gold, "gone": false})
 
 func _add_fire() -> void:
 	var from_left := randf() < 0.5
 	var at := Vector2(-40.0 if from_left else size.x + 40.0, randf_range(30, size.y - 30))
 	var goal := hero_at if randf() < 0.45 else Vector2(size.x / 2.0, randf_range(60, size.y - 60))
-	var pace: float = by_level([78, 94, 110, 128])
+	var pace: float = by_level([72, 86, 100, 116])
 	var curve := FIRE_CURVE * at.distance_to(goal) / pace / 2.0
 	fires.append({"at": at, "speed": (goal - at).normalized().rotated(-curve) * pace, "seed": randf(), "gone": false})
 
@@ -346,9 +434,9 @@ func _drift(delta: float) -> void:
 		moving.at += moving.speed * delta
 		if not Rect2(Vector2(-70, -70), size + Vector2(140, 140)).has_point(moving.at):
 			moving.gone = true
-		if safe_for <= 0.0 and not (is_swept and is_sheltered) and moving.at.distance_to(hero_at + Vector2(0, 6)) < 32.0:
+		if safe_for <= 0.0 and not (is_swept and is_sheltered) and moving.at.distance_to(hero_at + Vector2(0, 6)) < 27.0:
 			_burn(moving)
-		else:
+		elif stage > 0:
 			_cut_line(moving.at)
 	fires = fires.filter(func(moving): return not moving.gone)
 
@@ -391,22 +479,7 @@ func result_place() -> Vector2:
 	return below_hero(hero_at)
 
 func paint_sky() -> void:
-	var places := PackedVector4Array()
-	var turns := PackedFloat32Array()
-	for i in MAX_WHIRLS:
-		var shown := i < whirls.size()
-		places.append(Vector4(whirls[i].at.x, whirls[i].at.y, whirls[i].radius, maxf(0.0, whirls[i].strength)) if shown else Vector4.ZERO)
-		turns.append(whirls[i].turn if shown else 0.0)
-	_sky.size = size
-	_sky.material.set_shader_parameter("size", size)
-	_sky.material.set_shader_parameter("turn", turn)
-	_sky.material.set_shader_parameter("whirls", places)
-	_sky.material.set_shader_parameter("whirl_turns", turns)
-	DrawnSky.draw_dust(_canvas, size, Vector2.ZERO)
-	for star in stars:
-		var at: Vector2 = (_middle() + Vector2.from_angle(star.angle + turn * 0.35) * star.far * size.length() / 2.0).floor()
-		DrawnSky.draw_star(_canvas, star.look, at)
-	paint_paths()
+	Place.draw_motes(_canvas, size, clock, view_x, mote_color, mote_wind)
 	for streak in streaks:
 		_paint_streak(streak)
 
@@ -438,9 +511,41 @@ func _paint_whirl(whirl: Dictionary) -> void:
 		for back in [2, 1, 0]:
 			var at: Vector2 = whirl.at + Vector2.from_angle(gem.angle - back * 0.16) * (gem.far + back * 3.0)
 			var tint := Color.WHITE if back == 0 else Color(1, 1, 1, 0.1 * (3 - back))
-			sprite(GEMS[gem.kind], Rect2(0, 0, 64, 64), at, gem.turn - back * 0.2, tint, zoom)
+			sprite(_gem_picture(gem), Rect2(0, 0, 64, 64), at, gem.turn - back * 0.2, tint, zoom)
+
+func _gem_picture(gem: Dictionary) -> Texture2D:
+	return GOLD_GEM if gem.gold else GEMS[gem.kind]
+
+func _paint_flying() -> void:
+	for crystal in flying:
+		var part := clampf(crystal.age / FLIGHT_TIME, 0.0, 1.0)
+		for back in [3, 2, 1, 0]:
+			var there := pow(clampf(part - back * 0.05, 0.0, 1.0), 1.6)
+			var way: Vector2 = _hole_at() - crystal.from
+			var at: Vector2 = crystal.from + way * there + way.orthogonal().normalized() * sin(there * PI) * crystal.bend
+			sprite(_gem_picture(crystal), Rect2(0, 0, 64, 64), at, part * 7.0, Color(1, 1, 1, 1.0 if back == 0 else 0.12 * (4 - back)), lerpf(0.75, 0.2, there))
+
+## One mark around the hole for every crystal it still wants.
+func _paint_meter() -> void:
+	if stage >= MEALS.size():
+		return
+	var radius := roundf(METER_RADIUS * hole_size)
+	var each := TAU / MEALS[stage]
+	for i in MEALS[stage]:
+		var is_lit := i < eaten
+		var start := -PI / 2.0 + i * each + 0.07
+		_canvas.draw_arc(_hole_at(), radius, start, start + each - 0.14, 10, TEAL if is_lit else Color("8a4fd0", 0.55), 4.0 if is_lit else 3.0)
+
+func _paint_wave() -> void:
+	if wave > size.x * 1.2:
+		return
+	var left := clampf(1.0 - wave / size.x, 0.0, 1.0)
+	_canvas.draw_arc(_hole_at(), wave, 0, TAU, 72, Color(Color("ffe2a0"), left), 5.0)
+	_canvas.draw_arc(_hole_at(), wave * 0.9, 0, TAU, 72, Color(Color("ff8a4f"), left * 0.6), 2.0)
 
 func paint() -> void:
+	_paint_meter()
+	_paint_wave()
 	for whirl in whirls:
 		_paint_whirl(whirl)
 	for shape in shapes:
@@ -448,8 +553,9 @@ func paint() -> void:
 	for shown in rocks:
 		rock(shown.kind, shown.at, shown.turn)
 	for gem in gems:
-		glow(gem.at, 24, Color("25e9b4"), 0.45)
-		sprite(GEMS[gem.kind], Rect2(0, 0, 64, 64), gem.at, gem.turn)
+		glow(gem.at, 46 if gem.gold else 24, Color("ffb547") if gem.gold else Color("25e9b4"), 0.45)
+		sprite(_gem_picture(gem), Rect2(0, 0, 64, 64), gem.at, gem.turn)
+	_paint_flying()
 	for shown in fires:
 		fire(shown.at, shown.speed.angle(), shown.seed)
 	if phase == Phase.READY:
@@ -525,15 +631,15 @@ func _paint_rope(points: PackedVector2Array, strength: float, fade_in: bool = fa
 func _paint_hero() -> void:
 	if celebrating():
 		glow(hero_at, 90, TEAL, 0.45)
-		hero("up", 4, hero_at)
+		hero_move("win", hero_at)
 		return
 	var left := cos(heading) < -0.05
-	var tilt := sin(heading) * 0.35 * (-1.0 if left else 1.0)
+	var tilt := sin(heading) * 0.35
 	glow(hero_at, 46, Color("ff4d4f") if hurt_for > 0.0 else TEAL, 0.32)
 	if phase == Phase.READY:
 		hero("idle", int(clock * 6.0) % 7, hero_at)
 	elif hurt_for > 0.0:
-		hero("halt", 2, hero_at, tilt, left)
+		hero_move("hit", hero_at, tilt, left)
 	else:
 		hero("mid", 5, hero_at, tilt, left)
 	if safe_for > 0.0:

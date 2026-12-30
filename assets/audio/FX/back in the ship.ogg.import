@@ -1,0 +1,19 @@
+[remap]
+
+importer="oggvorbisstr"
+type="AudioStreamOggVorbis"
+uid="uid://dcsw2h0bxhijf"
+path="res://.godot/imported/back in the ship.ogg-0aff33ddeb2f6b67eed0d58ac68b0b11.oggvorbisstr"
+
+[deps]
+
+source_file="res://assets/audio/FX/back in the ship.ogg"
+dest_files=["res://.godot/imported/back in the ship.ogg-0aff33ddeb2f6b67eed0d58ac68b0b11.oggvorbisstr"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

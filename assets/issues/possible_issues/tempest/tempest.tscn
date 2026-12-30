@@ -8,6 +8,7 @@
 script = ExtResource("1_issue")
 title = "Tempest"
 how_to = "Shoot the rocks"
+cause = "Traffic is spiking"
 seconds = 45
 power = 25
 hide_vignette = true

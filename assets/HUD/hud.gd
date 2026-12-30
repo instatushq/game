@@ -1,15 +1,11 @@
 extends CanvasLayer
 
-signal score_cycle_completed
 signal on_emotionally_triggering_event(event_type: EMOTIONALLY_TRIGGER_EVENT, health: float)
 
 @export var score_for_complete_bar: int = 500
-@export var xp_score_color_flash: Color = Color.WHITE
-@export var mouse_controls: SpriteFrames
 @export_range(0, 1.5) var healing_animation_length_seconds: float = 1.5
 @onready var HUD_MAIN_CONTAINER: AnimatedTextureRect = $HUDUI
 @onready var HUD_HEALTH_CONTAINER: AnimatedTextureRect = $HUDHEALTH
-@onready var score_xp_bar: ColorRect = $HUDUI/XP/BarContainer/Bar
 @onready var health_label: Label = $HUDUI/Health/HealthContainer/HealthLabel
 @onready var health_hud_label: Label = $HUDHEALTH/HealthContainer/HealthLabel
 @onready var health_bar_color_rects_container: VBoxContainer = $HUDUI/Bars
@@ -17,8 +13,6 @@ signal on_emotionally_triggering_event(event_type: EMOTIONALLY_TRIGGER_EVENT, he
 @onready var health_arrows: Label = $HUDUI/Health/Arrows
 @onready var systems_label: Label = $HUDUI/Systems
 @onready var systems_label_font_size: int = systems_label.label_settings.font_size
-@onready var score_label: Label = $HUDUI/XP/Score
-@onready var score_label_original_color: Color = score_label.label_settings.font_color
 var game_manager: GameManager:
 	get: return %GameManager
 @onready var ship_node: InternalShip = %InternalShip
@@ -26,12 +20,11 @@ var game_manager: GameManager:
 var issues: Issues:
 	get: return %InternalShip/Issues
 @onready var health_hud_bars: Array[ColorRect] = []
-@onready var dialog_box: DialogBox = $HUDUI/DialogBox
-@onready var time_label: Label = $HUDUI/DialogBox/Clock
+@onready var panel: ShipPanel = $HUDUI/Panel
 @onready var emotion_sprite: AnimatedTextureRect = $HUDUI/Emotion
-@onready var controls_animated_texture: AnimatedTextureRect = $Controls
-@onready var controls_issue_animated_texture: AnimatedTextureRect = $ControlsIssue
-@onready var keyboard_controls: SpriteFrames = controls_issue_animated_texture.sprites
+@onready var signs: Signs = $Signs
+@onready var vhs: TextureRect = $VHS
+@onready var key_badge: KeyBadge = $KeyBadge
 @onready var vhs_effect: AnimationPlayer = $VHS/NoiseAnimation
 @onready var speech_bubble_sound: AudioStreamPlayer = $E_N_Stat
 
@@ -55,8 +48,8 @@ var sfx_bus_muted: bool = AudioServer.is_bus_mute(sfx_bus)
 var is_force_mute: bool = true if music_bus_muted and sfx_bus_muted else false
 var started_with_force_mute: bool = is_force_mute
 
-var _freeze_score_to_nearest_cycle = false
 var _described_issue: Issue = null
+var _looks_low: bool = false
 var _problems_word: String = "FOUND"
 var _healing_tween: Tween
 var _damage_tween: Tween
@@ -109,6 +102,10 @@ const SPAWN_EVENTS: Dictionary[StringName, EMOTIONALLY_TRIGGER_EVENT] = {
 	&"Center": EMOTIONALLY_TRIGGER_EVENT.ISSUE_SPAWNED_CENTER,
 }
 
+const LOW_METER := Color(2.4, 0.7, 0.7)
+const LOW_WORDS := Color(4.0, 0.7, 0.55)
+const LAST_LINE: String = "That was the last of the power. Good run."
+const METER_SEE_THROUGH: float = 0.3
 const IDLE_ANIMATIONS_LIST: Array[String] = ["default", "nervous", "scared"]
 const EVENTS_LINKED_DIALOGS = []
 
@@ -116,13 +113,16 @@ func _ready():
 	healing_particles_big.finished.connect(_on_healing_particles_finished)
 	healing_particles_small.finished.connect(_on_healing_particles_finished)
 
-	if is_force_mute:
-		controls_animated_texture.play('muted')
-		controls_issue_animated_texture.play('muted')
+	key_badge.is_muted = is_force_mute
+	key_badge.tapped.connect(_on_key_tapped)
+	_show_ship_keys()
 
-	dialog_box.dialog_finished.connect(func() -> void: speech_bubble_sound.stop())
+	panel.finished_talking.connect(func() -> void: speech_bubble_sound.stop())
 
-	ship_node.on_ship_breakdown.connect(func() -> void: 
+	ship_node.on_ship_breakdown.connect(func() -> void:
+		if Calm.is_on:
+			$VHS/GlitchNoise.play(0.0)
+			return
 		vhs_effect.play("HIGH")
 		var time_to_play_audio: float = 1.0
 		await get_tree().create_timer(time_to_play_audio).timeout
@@ -134,7 +134,6 @@ func _ready():
 	ship_node.on_ship_revived.connect(func() -> void: vhs_effect.play("LOW"))
 
 	_update_systems_titles(100.0)
-	score_cycle_completed.connect(_on_score_cycle_complete)
 	if game_manager != null:
 		game_manager.score_changed.connect(on_score_change)
 	if ship != null:
@@ -142,18 +141,8 @@ func _ready():
 
 	emotion_sprite.on_animation_ending.connect(_on_emotion_animation_ending)
 
-	var current_bars_count: int = 0
-	var current_colors_index: int = 0
-	var current_color: Color = BARS_COLORS[0].color
-
-	for i in range(health_bar_color_rects_container.get_child_count()):
-		health_bar_color_rects_container.get_children()[i].color = current_color
-		health_hud_bar_color_rects_container.get_children()[i].color = current_color
-		current_bars_count += 1
-		if current_bars_count > BARS_COLORS[current_colors_index].bars_count:
-			current_bars_count = 0
-			current_colors_index += 1
-			current_color = BARS_COLORS[current_colors_index].color
+	_paint_bars(health_bar_color_rects_container)
+	_paint_bars(health_hud_bar_color_rects_container)
 
 	on_emotionally_triggering_event.connect(_play_emotion_triggering_animation)
 
@@ -178,22 +167,30 @@ func _ready():
 	issues.on_issue_failed.connect(_handle_unnatural_health_decrease)
 	issues.on_issue_segment_failed.connect(_handle_unnatural_health_decrease)
 
+	vhs.visible = not Calm.is_on
 	vhs_effect.play("LOW")
+	game_manager.on_death.connect(_say_goodbye)
+	game_manager.part_taken.connect(func(part: StringName) -> void:
+		_portray_emotion(COMPUTER_EMOTION.RELIEF, "%s is in. Good pick!" % PartChoice.PARTS[part][0], false)
+	)
 
-	_portray_emotion(COMPUTER_EMOTION.DEFAULT, "My name is E N.Stat.\nI will assist you in fixing the ship!")
+	_portray_emotion(COMPUTER_EMOTION.DEFAULT, "Hi, I am E\u00a0N.Stat. Let's keep this ship up!")
 
 	game_manager.on_solving_puzzle_changed.connect(func(is_solving_puzzle: bool) -> void:
+		panel.streak = game_manager.streak
 		_toggle_hud_health_visible(is_solving_puzzle)
-		_toggle_controls_issue_visible(is_solving_puzzle)
+		if not is_solving_puzzle:
+			_show_ship_keys()
 	)
 
 	game_manager.on_open_issue.connect(func(issue: Issue) -> void:
-		controls_issue_animated_texture.sprites = mouse_controls if issue.uses_mouse else keyboard_controls
-		controls_issue_animated_texture.play('muted' if is_force_mute else 'audible')
+		var keys: Array[StringName] = [&"q"]
+		keys.append_array(issue.keys)
+		keys.append(&"sound")
+		key_badge.show_keys(keys)
 	)
 
 	_toggle_hud_health_visible(false)
-	_toggle_controls_issue_visible(false)
 
 	remove_healing_effect_timer = Timer.new()
 	remove_healing_effect_timer.wait_time = 0.6
@@ -207,6 +204,24 @@ func _ready():
 	remove_damage_effect_timer.timeout.connect(_remove_damage_effect)
 	add_child(remove_damage_effect_timer)
 
+func _paint_bars(bars: VBoxContainer) -> void:
+	var colors: Array[Color] = []
+	for band in BARS_COLORS:
+		for i in band.bars_count + 1:
+			colors.append(band.color)
+	for i in bars.get_child_count():
+		bars.get_child(i).color = colors[mini(i, colors.size() - 1)]
+
+func _show_low_power(is_low: bool) -> void:
+	_looks_low = is_low
+	HUD_HEALTH_CONTAINER.self_modulate = LOW_METER if is_low else Color.WHITE
+	health_hud_label.get_parent().modulate = LOW_WORDS if is_low else Color.WHITE
+	if not is_low:
+		_paint_bars(health_hud_bar_color_rects_container)
+		return
+	for bar in health_hud_bar_color_rects_container.get_children():
+		bar.color = PixelInk.RED
+
 func _on_healing_particles_finished() -> void:
 	if remove_healing_effect_timer.is_stopped() or remove_healing_effect_timer.paused:
 		healing_particles_big.emitting = false
@@ -215,20 +230,24 @@ func _on_healing_particles_finished() -> void:
 		healing_particles_big.emitting = true
 		healing_particles_small.emitting = true
 		
-func _toggle_controls_issue_visible(viewed: bool) -> void:
-	controls_animated_texture.visible = not viewed
-	controls_issue_animated_texture.visible = viewed
+func _show_ship_keys() -> void:
+	key_badge.show_keys([&"e", &"wasd", &"mouse", &"sound"])
+
+func _on_key_tapped(key: StringName) -> void:
+	if key == &"sound":
+		_toggle_mute()
+	elif game_manager.opened_issue != null:
+		game_manager.opened_issue.toggle_leaving()
 
 func _toggle_hud_health_visible(viewed: bool) -> void:
 	HUD_MAIN_CONTAINER.visible = not viewed
 	HUD_HEALTH_CONTAINER.visible = viewed
 
-func _physics_process(_delta: float) -> void:
-	var time_dict = Time.get_datetime_dict_from_system()
-	var hour = time_dict.hour % 12
-	if hour == 0:
-		hour = 12
-	time_label.text = str(hour) + ":" + str(time_dict.minute).pad_zeros(2) + " " + ("AM" if time_dict.hour < 12 else "PM")
+func _physics_process(delta: float) -> void:
+	var is_covering := game_manager.opened_issue != null and game_manager.opened_issue.is_under_meter
+	HUD_HEALTH_CONTAINER.modulate.a = move_toward(HUD_HEALTH_CONTAINER.modulate.a, METER_SEE_THROUGH if is_covering else 1.0, delta * 4.0)
+	if signs.is_power_low() != _looks_low:
+		_show_low_power(not _looks_low)
 
 func _on_health_change(old_health: float, new_health: float) -> void:
 	if new_health > old_health:
@@ -335,6 +354,10 @@ func _describe_problem(zone: IssueArea2D, _body: Node2D) -> void:
 	var line := "%d seconds, but it pays %d%% power." if issue.seconds >= 45 else "Only %d seconds, for %d%% power."
 	if not issue.has_time_limit:
 		line = "About %d seconds, for %d%% power."
+	if issue.is_hard:
+		line = "This one is hard, but it pays double."
+		_portray_emotion(COMPUTER_EMOTION.NERVOUS, line, false)
+		return
 	_portray_emotion(COMPUTER_EMOTION.DEFAULT, line % [issue.seconds, issue.power], false)
 
 func _update_systems_titles(new_health: float) -> void:
@@ -349,39 +372,26 @@ func _update_systems_titles(new_health: float) -> void:
 			systems_label.label_settings.font_size = systems_label_font_size + title.font_size_adjustment
 			break
 
+func _say_goodbye() -> void:
+	panel.say(LAST_LINE)
+	emotion_sprite.play("scared")
+
 func _portray_emotion(emotion: COMPUTER_EMOTION, dialog: String, display_animation: bool = true) -> void:
+	if game_manager.is_dead_already:
+		return
 	if emotion in EMOTION_SOUND_PITCHES:
 		speech_bubble_sound.pitch_scale = EMOTION_SOUND_PITCHES[emotion]
 	
 	speech_bubble_sound.play(0.1)
 
-	dialog_box.speak_words(dialog, "E N.Stat", 0.03, 7)
+	panel.say(dialog)
 	if display_animation: emotion_sprite.play(EMOTION_ANIMATIONS[emotion])
 
-func on_score_change(old_score: int, new_score: int):
-	if not _freeze_score_to_nearest_cycle:
-		score_label.text = str(new_score)
-	else:
-		var nearest_cycle = round(float(new_score) / float(score_for_complete_bar)) * score_for_complete_bar
-		score_label.text = str(int(nearest_cycle))
-
-	var remainder = fmod(new_score, score_for_complete_bar)
-	var completion_percentage = remainder / score_for_complete_bar
-	score_xp_bar.scale.x = completion_percentage
-	
-	if remainder < old_score % score_for_complete_bar:
-		score_cycle_completed.emit()
-
-func _on_score_cycle_complete() -> void:
-	_freeze_score_to_nearest_cycle = true
-
-	for i in range(3):
-		score_label.label_settings.font_color = xp_score_color_flash
-		await get_tree().create_timer(0.2).timeout
-		score_label.label_settings.font_color = score_label_original_color
-		await get_tree().create_timer(0.2).timeout
-
-	_freeze_score_to_nearest_cycle = false
+func on_score_change(old_score: int, new_score: int) -> void:
+	panel.score = new_score
+	panel.streak = game_manager.streak
+	if new_score % score_for_complete_bar < old_score % score_for_complete_bar:
+		panel.flash_score()
 
 func _play_emotion_idle_animation(health: float) -> void:
 	if health <= 30:
@@ -430,48 +440,43 @@ func _fixed_line() -> String:
 	return ISSUE_FIXED_DIALOGS.pick_random()
 
 const ISSUE_FIXED_DIALOGS = [
-	"This is not the time to be dead in space! Keep going!",
-	"Phew, that was close! Let's hope it's not going to happen again.",
-	"Dang, You fixed this one instantly! You are a PRO!",
-	"Houston, We HAD a problem. All good now!"
+	"Fixed! Keep going, don't stop now.",
+	"Phew, that was close!",
+	"That was fast. You are a pro!",
+	"Houston, we had a problem. All good now!",
+	"All green again. I love green.",
+	"Nice. I will write the postmortem."
 ]
 
 const NERVOUS_DIALOGS = [
-	"I'm nervous, I'm nervous, I'm nervous!",
-	"Some things are broken and it was not me"
+	"I'm nervous, I'm nervous!",
+	"Something broke and it was not me.",
+	"Is it getting dark in here?"
 ]
 
 const SCARED_DIALOGS = [
-	"We're at risk here move faster!",
-	"I'm scared, I'm scared, I'm scared!",
+	"We're at risk here, move faster!",
+	"I'm scared, I'm scared!",
+	"I can't feel my servers!"
 ]
 
 const ISSUE_SPAWNED_DIALOGS = [
 	"Houston, we have a problem!",
-	"I Discovered a problem on the ship, Head there quick!",
-	"THE SYSTEMS ARE DOWN! FIX IT!"
+	"I found a problem. Head there, quick!",
+	"The systems are down! Fix it!",
+	"Somebody deployed on a Friday.",
+	"Strange. It worked on my machine."
 ]
 
-func _on_mute_button_pressed() -> void:
-	_toggle_audible_animation()
-
-func _input(event: InputEvent) -> void:	
+func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("mute"):
-		_toggle_audible_animation()
+		_toggle_mute()
 
-func _toggle_audible_animation() -> void:
-	if is_force_mute:
-		controls_animated_texture.play('audible')
-		controls_issue_animated_texture.play('audible')
-		AudioServer.set_bus_mute(music_bus, false if started_with_force_mute else music_bus_muted)
-		AudioServer.set_bus_mute(sfx_bus, false if started_with_force_mute else sfx_bus_muted)
-		is_force_mute = false
-	else:
-		controls_animated_texture.play('muted')
-		controls_issue_animated_texture.play('muted')
-		AudioServer.set_bus_mute(music_bus, true)
-		AudioServer.set_bus_mute(sfx_bus, true)
-		is_force_mute = true
+func _toggle_mute() -> void:
+	is_force_mute = not is_force_mute
+	AudioServer.set_bus_mute(music_bus, is_force_mute or (music_bus_muted and not started_with_force_mute))
+	AudioServer.set_bus_mute(sfx_bus, is_force_mute or (sfx_bus_muted and not started_with_force_mute))
+	key_badge.is_muted = is_force_mute
 
 enum VHS_EFFECT_INTENSITY {
 	LOW,

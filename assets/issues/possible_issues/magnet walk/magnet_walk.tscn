@@ -1,23 +1,31 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" uid="uid://5xn2u6ui2yf" path="res://assets/issues/issue.gd" id="1_issue"]
 [ext_resource type="Script" path="res://assets/issues/possible_issues/magnet walk/magnet_walk.gd" id="2_game"]
 [ext_resource type="PackedScene" uid="uid://byp1l7l26b54t" path="res://assets/issues/issue countdown.tscn" id="3_countdown"]
+[ext_resource type="Texture2D" path="res://assets/issues/possible_issues/shared/places/walk_sky.png" id="place_sky"]
+[ext_resource type="Texture2D" path="res://assets/issues/possible_issues/shared/places/walk_far.png" id="place_far"]
+[ext_resource type="Texture2D" path="res://assets/issues/possible_issues/shared/places/walk_near.png" id="place_near"]
 
 [node name="magnet walk" type="Node2D"]
 script = ExtResource("1_issue")
 title = "Magnet walk"
 how_to = "Flip past the gaps"
+cause = "Packets keep dropping"
 track = "magnet-walk"
 seconds = 45
 power = 25
 hide_vignette = true
-uses_mouse = true
+keys = Array[StringName]([&"mouse"])
 hp_revive_per_issue_segment = 5
 hp_loss_per_issue_segment_failed = 4
 
 [node name="Game" type="Node2D" parent="."]
 script = ExtResource("2_game")
+backdrop = Array[Texture2D]([ExtResource("place_sky"), ExtResource("place_far"), ExtResource("place_near")])
+backdrop_speed = 0.085
+mote_color = Color(1.000, 0.839, 0.925, 1)
+mote_wind = Vector2(-9, 4)
 
 [node name="Camera2D" type="Camera2D" parent="."]
 
