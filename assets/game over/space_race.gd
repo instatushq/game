@@ -14,6 +14,9 @@ const YOUR_PATH: float = 262.0
 
 const ROCKETS := preload("res://assets/game over/rockets.png")
 const ROCKET_SIZE := Vector2(36, 36)
+## The sheet turns each rocket from facing left, at the bottom of its ring, to facing up, at the left of it.
+const ROCKET_TURN: float = 7.5
+const LAST_ROCKET_TURN: int = 12
 const ROCKET_ANGLES: Array[float] = [158.0, 126.0, 96.0]
 const ROCKET_COLORS: Array[Color] = [Color("ffb547"), Color("f7f8f8"), Color("36b5f5")]
 const ROCKET_EDGE: float = 42.0
@@ -34,7 +37,7 @@ const ROCK_LAYERS := [
 	[Vector2(0, 0), Vector2(48, 4), Color("5b88f6")],
 	[Vector2(44, 0), Vector2(4, 14), Color("f4456a")],
 ]
-const LANDED_ROCKET: int = 3
+const LANDED_ROCKET := Vector2(13, 0)
 const LANDING := Vector2(17, -18)
 const FLAG := Vector2(35, -22)
 const FLAG_POLE: float = 22.0
@@ -98,16 +101,18 @@ func _place_on(path: float, degrees: float) -> Vector2:
 
 func _angle_of(index: int) -> float:
 	var edge := clampf((view.x - ROCKET_EDGE - planet.x) / PATHS[index], -1.0, 1.0)
-	var sway := 0.0 if is_finished else sin(clock * 0.5 + index * 2.0) * SWAY
-	return maxf(ROCKET_ANGLES[index], rad_to_deg(acos(edge))) + sway
+	return maxf(ROCKET_ANGLES[index], rad_to_deg(acos(edge)))
 
 func _draw_rocket(ink: PixelInk, index: int) -> void:
-	var angle := _angle_of(index)
+	var rest := _angle_of(index)
+	var sway := 0.0 if is_finished else sin(clock * 0.5 + index * 2.0) * SWAY
+	var angle := rest + sway
 	var color := ROCKET_COLORS[index]
 	if not is_finished:
 		_draw_trail(ink, index, angle)
 	var at := _place_on(PATHS[index], angle)
-	_stamp_rocket(index, at)
+	var turn := clampi(roundi((rest - 90.0) / ROCKET_TURN), 0, LAST_ROCKET_TURN)
+	_stamp_rocket(Vector2(turn, index), at)
 	var place := str(index + 1) + Rank.get_ordinal_suffix(index + 1)
 	if index == 0:
 		_write_before(ink, place, leaders[index], at + Vector2(-22, -3), color)
@@ -122,8 +127,8 @@ func _draw_trail(ink: PixelInk, index: int, angle: float) -> void:
 		ink.block(_place_on(PATHS[index], angle - behind), Vector2(size, size), ROCKET_COLORS[index])
 		behind += TRAIL_STEP
 
-func _stamp_rocket(index: int, at: Vector2) -> void:
-	draw_texture_rect_region(ROCKETS, Rect2((at - ROCKET_SIZE / 2.0) * unit, ROCKET_SIZE * unit), Rect2(Vector2(index * ROCKET_SIZE.x, 0), ROCKET_SIZE))
+func _stamp_rocket(cell: Vector2, at: Vector2) -> void:
+	draw_texture_rect_region(ROCKETS, Rect2((at - ROCKET_SIZE / 2.0) * unit, ROCKET_SIZE * unit), Rect2(cell * ROCKET_SIZE, ROCKET_SIZE))
 
 func _draw_winner(ink: PixelInk) -> void:
 	var gold := ROCKET_COLORS[0]
