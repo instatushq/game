@@ -23,7 +23,7 @@ const HERO_FLAT := {
 }
 const MOVES := preload("res://assets/issues/possible_issues/shared/sprites/astronaut_moves.png")
 const MOVES_FLAT := preload("res://assets/issues/possible_issues/shared/sprites/astronaut_moves_flat.png")
-const MOVE_ROWS := {"swing": 0, "dash": 1, "pull": 2, "magnet": 3, "surf": 4, "hit": 5, "win": 6}
+const MOVE_ROWS := {"swing": 0, "dash": 1, "pull": 2, "magnet": 3, "surf": 4, "hit": 5, "win": 6, "dash_up": 7, "dash_down": 8}
 const MOVE_CELL := Vector2(84, 84)
 const MOVE_OFFSET := Vector2(-45, -35)
 const MOVE_FRAMES: int = 4

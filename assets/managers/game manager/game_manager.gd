@@ -107,8 +107,7 @@ func reward_fix(issue: Issue) -> int:
 func _on_open_issue(issue: Issue) -> void:
 	opened_issue = issue
 	issue.is_rushed = has_part(PartChoice.RUSH) and issue.age() <= RUSH_TIME
-	if not issue.track.is_empty():
-		game_track.start(issue.track)
+	game_track.open(issue.track)
 	if issue.hide_vignette:
 		post_processing.toggle_vignette(false)
 
@@ -136,7 +135,7 @@ func increaseScore(amount: int = score_increment_amount):
 
 func _process(delta: float) -> void:
 	if Later.are_mini_games_ready() and not is_power_waiting() and not is_dead_already:
-		game_stats.follow_power(delta, ship_health.health)
+		game_stats.follow_time(delta)
 	if is_solving_puzzle != last_is_solving_puzzle:
 		on_solving_puzzle_changed.emit(is_solving_puzzle)
 		last_is_solving_puzzle = is_solving_puzzle

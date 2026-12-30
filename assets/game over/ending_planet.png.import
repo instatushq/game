@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bby7jmjmtrbew"
-path="res://.godot/imported/ending_ship_big.png-1ca58dda7005baee4e1d51bed2551b84.ctex"
+uid="uid://bh38w2j2xxi2m"
+path="res://.godot/imported/ending_planet.png-c646f8d5531945cc8675e33433a5f3a8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/game over/ending_ship_big.png"
-dest_files=["res://.godot/imported/ending_ship_big.png-1ca58dda7005baee4e1d51bed2551b84.ctex"]
+source_file="res://assets/game over/ending_planet.png"
+dest_files=["res://.godot/imported/ending_planet.png-c646f8d5531945cc8675e33433a5f3a8.ctex"]
 
 [params]
 

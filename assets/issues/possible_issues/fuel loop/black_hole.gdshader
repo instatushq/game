@@ -14,6 +14,8 @@ const float BAND = 9.0;
 
 uniform float turned = 0.0;
 uniform float sway = 0.0;
+uniform float size = 1.0;
+uniform float warmth = 0.0;
 
 float random(vec2 at) {
 	return fract(sin(dot(at, vec2(12.9898, 78.233))) * 43758.5453);
@@ -41,7 +43,7 @@ vec4 disc(vec2 from_middle) {
 	float piece = streaks(band, around, pieces) * 0.65 + streaks(band + 40.0, around, pieces * 3.0) * 0.35;
 	float outward = (far - DISC_START) / (DISC_END - DISC_START);
 	float clump = max(0.0, cos(atan(at.y, at.x) - turned * 0.8 - outward * 3.0)) * 0.12;
-	float heat = 1.0 - outward * 1.02 + (piece - 0.5) * 0.52 + clump + at.x / DISC_END * 0.1;
+	float heat = 1.0 - outward * 1.02 + (piece - 0.5) * 0.52 + clump + at.x / DISC_END * 0.1 + warmth;
 	if (heat > 0.96) {
 		return vec4(1.0, 0.816, 0.596, 1.0);
 	}
@@ -70,7 +72,7 @@ vec3 ring(float far, float angle) {
 
 void fragment() {
 	vec2 at = floor(UV / TEXTURE_PIXEL_SIZE) + 0.5;
-	vec2 from_middle = at - MIDDLE;
+	vec2 from_middle = floor((at - MIDDLE) / size) + 0.5;
 	float far = length(from_middle);
 	vec3 color = texture(TEXTURE, UV).rgb;
 	if (far < DISC_END + 20.0) {

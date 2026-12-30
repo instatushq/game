@@ -225,7 +225,7 @@ func _paint_hero() -> void:
 		hero_move("win", hero_at)
 		return
 	var left := cos(heading) < -0.05
-	var tilt := sin(heading) * 0.35 * (-1.0 if left else 1.0)
+	var tilt := sin(heading) * 0.35
 	glow(hero_at, 46, RED if hurt_for > 0.0 else TEAL, 0.35)
 	if phase == Phase.READY:
 		hero("idle", int(clock * 6.0) % 7, hero_at)

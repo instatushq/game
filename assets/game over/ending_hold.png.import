@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://mu7e8g4ygd7g"
-path="res://.godot/imported/ending_sky.png-dbd0300e5af2230045bd15c588b78c23.ctex"
+uid="uid://cmojny2ugvlco"
+path="res://.godot/imported/ending_hold.png-8d69cb25be041a11072ebf127a204401.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/game over/ending_sky.png"
-dest_files=["res://.godot/imported/ending_sky.png-dbd0300e5af2230045bd15c588b78c23.ctex"]
+source_file="res://assets/game over/ending_hold.png"
+dest_files=["res://.godot/imported/ending_hold.png-8d69cb25be041a11072ebf127a204401.ctex"]
 
 [params]
 

@@ -18,11 +18,14 @@ const MUFFLED_VOLUME: float = 0.5
 const SONG_DIP: float = 0.62
 
 const LONG_DASH: int = 6
+const STEEP: float = 0.95
+const DASH_LEAN: float = 0.75
 
 @export var rock_power: int = 1
 
 var hero_at: Vector2
 var facing_left: bool = false
+var heading: float = 0.0
 var dashing: bool = false
 var dash_to: Vector2
 var most_dashes: float = DASHES
@@ -84,7 +87,7 @@ func on_release() -> void:
 	charge -= 1.0
 	aimed_for = 0.0
 	dash_to = _dash_end()
-	facing_left = dash_to.x < hero_at.x
+	_face(dash_to - hero_at)
 	dashing = true
 	run = 0
 	trail.append({"from": hero_at, "to": hero_at, "age": 0.0})
@@ -144,8 +147,8 @@ func play(real_delta: float) -> void:
 		delta *= lerpf(LONG_AIM_SPEED, SLOW, _focus())
 	else:
 		aimed_for = maxf(0.0, aimed_for - real_delta)
-	if holding and absf(pointer.x - hero_at.x) > 6.0:
-		facing_left = pointer.x < hero_at.x
+	if holding:
+		_face(pointer - hero_at)
 	charge = minf(most_dashes, charge + delta * CHARGE_SPEED)
 	for streak in trail:
 		streak.age += real_delta
@@ -356,6 +359,23 @@ func _paint_streak(streak: Dictionary) -> void:
 		var full := Color(band[1], band[2] * fade)
 		_canvas.draw_polygon([streak.from + side, streak.to + side, streak.to - side, streak.from - side], [clear, full, full, clear])
 
+## Heading is the angle up or down from the side they face: -PI / 2 is straight up.
+func _face(way: Vector2) -> void:
+	if absf(way.x) > 6.0:
+		facing_left = way.x < 0.0
+	if way.length() > 6.0:
+		heading = atan2(way.y, absf(way.x))
+
+func _dash_pose() -> String:
+	if absf(heading) < STEEP:
+		return "dash"
+	return "dash_up" if heading < 0.0 else "dash_down"
+
+## They lean along the dash. In the two steep poses the body already points up or down.
+func _dash_lean() -> float:
+	var straight := 0.0 if absf(heading) < STEEP else signf(heading) * PI / 2.0
+	return (heading - straight) * DASH_LEAN
+
 func _paint_hero() -> void:
 	if celebrating():
 		glow(hero_at, 90, TEAL, 0.45)
@@ -364,12 +384,12 @@ func _paint_hero() -> void:
 	if dashing:
 		var back := (hero_at - dash_to).normalized()
 		for i in range(5, 0, -1):
-			hero_move_shadow("dash", hero_at + back * i * 14.0, 0.0, facing_left, Color(LIGHT_TEAL, 0.35 - 0.05 * i))
+			hero_move_shadow(_dash_pose(), hero_at + back * i * 14.0, _dash_lean(), facing_left, Color(LIGHT_TEAL, 0.35 - 0.05 * i))
 	glow(hero_at, 62 if dashing else 46, Color("ff4d4f") if hurt_for > 0.0 else TEAL, 0.35)
 	if hurt_for > 0.0:
 		hero_move("hit", hero_at, 0.0, facing_left)
 	elif dashing or not trail.is_empty() or holding:
-		hero_move("dash", hero_at, 0.0, facing_left)
+		hero_move(_dash_pose(), hero_at, _dash_lean(), facing_left)
 	else:
 		hero("idle", int(clock * 6.0) % 7, hero_at, 0.0, facing_left)
 	_paint_charge(hero_at + Vector2(0, 54))
