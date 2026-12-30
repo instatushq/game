@@ -8,12 +8,11 @@ signal meteor_herd_value_changed(time_left: float)
 
 func _ready():
 	parent_issue.game_started.connect(_on_game_started)
-	meteor_countdown.visible = false
 	meteor_timer.timeout.connect(_on_timer_timeout)
 	meteor_herd_value_changed.connect(_on_meteor_event_value_changed)
+	_on_meteor_event_value_changed(meteor_timer.wait_time)
 
 func _on_game_started() -> void:
-	meteor_countdown.visible = true
 	meteor_timer.start()
 
 func _on_meteor_event_value_changed(time_left: float) -> void:

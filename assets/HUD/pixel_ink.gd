@@ -15,7 +15,17 @@ const BLUE := Color("2684ce")
 const LIGHT_BLUE := Color("36b5f5")
 const ICE := Color("cbdbfc")
 const BOLT := [[3, 0, 3], [2, 1, 3], [1, 2, 3], [0, 3, 6], [3, 4, 2], [2, 5, 2], [1, 6, 2]]
-const FONT_SIZE: int = 10
+const STONE := Color("141a44")
+const STONE_LIGHT := Color("3a4596")
+const STONE_DARK := Color("0a0e28")
+const LAVENDER := Color("a9b8ff")
+const KEY := Color("e9f6ff")
+const KEY_LIGHT := Color("eafff8")
+const KEY_DARK := Color("8fa0e0")
+const KEY_TALL: float = 15.0
+## Three screen pixels for each pixel of the font, so the finer digits stay sharp.
+const SHARPNESS: float = 3.0
+const FONT_SIZE: int = 30
 
 static var _font: FontFile
 
@@ -35,13 +45,23 @@ func block(at: Vector2, size: Vector2, color: Color) -> void:
 	paper.draw_rect(Rect2(at * unit, size * unit), color)
 
 func width(text: String, zoom: float) -> float:
-	return _font.get_string_size(text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x * zoom
+	return _font.get_string_size(text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x * zoom / SHARPNESS
+
+func rows_of(text: String, wide: float, zoom: float) -> PackedStringArray:
+	var rows := PackedStringArray([""])
+	for word in text.split(" ", false):
+		var longer := (rows[-1] + " " + word).strip_edges()
+		if rows[-1] != "" and width(longer, zoom) > wide:
+			rows.append(word)
+		else:
+			rows[-1] = longer
+	return rows
 
 func words(text: String, at: Vector2, color: Color, zoom: float = 1.5, outlined: bool = false) -> void:
-	paper.draw_set_transform(at * unit, 0.0, Vector2.ONE * unit * zoom)
+	paper.draw_set_transform(at * unit, 0.0, Vector2.ONE * unit * zoom / SHARPNESS)
 	if outlined:
 		for offset in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-			_write(text, offset, Color(SHADE, color.a))
+			_write(text, offset * SHARPNESS, Color(SHADE, color.a))
 	_write(text, Vector2.ZERO, color)
 	paper.draw_set_transform(Vector2.ZERO)
 
@@ -50,6 +70,31 @@ func words_centered(text: String, at: Vector2, color: Color, zoom: float = 1.5, 
 
 func _write(text: String, at: Vector2, color: Color) -> void:
 	paper.draw_string(_font, at, text.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, color)
+
+func words_until(text: String, right: Vector2, color: Color, zoom: float = 1.5, outlined: bool = false) -> void:
+	words(text, right - Vector2(width(text, zoom), 0), color, zoom, outlined)
+
+## A dark sign. When it hangs, two rods hold it from the top of the screen.
+func slab(at: Vector2, size: Vector2, is_hanging: bool = false) -> void:
+	if is_hanging:
+		for x in [at.x + 14.0, at.x + size.x - 17.0]:
+			block(Vector2(x, 0), Vector2(3, at.y), STONE_DARK)
+			block(Vector2(x + 2, 0), Vector2(1, at.y), STONE_LIGHT)
+	block(at + Vector2(3, 4), size, SHADE)
+	block(at + Vector2(4, 0), size - Vector2(8, 0), STONE)
+	block(at + Vector2(0, 4), size - Vector2(0, 8), STONE)
+	block(at + Vector2(4, 0), Vector2(size.x - 8, 2), STONE_LIGHT)
+	block(at + Vector2(4, size.y - 2), Vector2(size.x - 8, 2), STONE_DARK)
+
+func key_width(name: String, zoom: float = 1.5) -> float:
+	return maxf(KEY_TALL, roundf(width(name, zoom)) + 9.0)
+
+func key(name: String, at: Vector2, is_lit: bool = false) -> void:
+	var wide := key_width(name)
+	block(at + Vector2(1, 3), Vector2(wide, KEY_TALL), STONE_DARK)
+	block(at, Vector2(wide, KEY_TALL), KEY_LIGHT if is_lit else KEY)
+	block(at + Vector2(0, KEY_TALL - 2), Vector2(wide, 2), KEY_DARK)
+	words(name, at + Vector2(roundf((wide - width(name, 1.5) + 1.5) / 2.0), 11), STONE)
 
 func panel(at: Vector2, size: Vector2, edge: Color, strength: float = 1.0) -> void:
 	var fill := Color(NAVY, NAVY.a * strength)

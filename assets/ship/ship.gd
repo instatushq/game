@@ -29,7 +29,7 @@ var input_buffered: bool = false
 var is_firing: bool = false
 var current_ship_y_position: float = 300.0
 
-var ship_position: Vector2 = Vector2.DOWN * 400
+var ship_position: Vector2 = Vector2.DOWN * 330
 var is_keyboard_controlled: bool = true
 var y_position_synced: bool = false
 var global_input_axis: Vector2 = Vector2.ZERO
@@ -38,7 +38,6 @@ var global_input_axis: Vector2 = Vector2.ZERO
 @export var shots: Node2D
 
 func _ready():
-	game_manager.game_started.connect(_on_issue_opened)
 	_adapt_difficulty()
 
 func _adapt_difficulty() -> void:
@@ -59,12 +58,6 @@ func _protect() -> void:
 	await get_tree().create_timer(damage_cooldown_seconds).timeout
 	hit_animation_player.play("normal")
 	is_invincible = false
-
-func _on_issue_opened() -> void:
-	var global_mouse_position = get_global_mouse_position()
-	var camera_position = game_camera.global_position
-	var mouse_position_relative_to_camera = global_mouse_position - camera_position
-	ship_position = mouse_position_relative_to_camera
 
 func _process(delta: float) -> void:
 	# ship_sprite.material.set_shader_parameter("base_modulate", ship_sprite.modulate)

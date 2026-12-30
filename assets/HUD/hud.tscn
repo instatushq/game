@@ -1,29 +1,26 @@
 [gd_scene load_steps=118 format=3 uid="uid://cqcmv5b3uo3sc"]
 
+[ext_resource type="Script" path="res://assets/HUD/key_badge.gd" id="key_badge"]
 [ext_resource type="Script" path="res://assets/HUD/signs.gd" id="signs_script"]
 [ext_resource type="Script" uid="uid://dk8cgmg1qnahw" path="res://assets/HUD/hud.gd" id="1_lbn2g"]
 [ext_resource type="FontFile" uid="uid://bxyhcqr4at0jk" path="res://fonts/munro-small.ttf" id="3_y0j1j"]
 [ext_resource type="Script" path="res://assets/HUD/animated texture rect.gd" id="4_jggq7"]
 [ext_resource type="Texture2D" uid="uid://mvdb63jeb27a" path="res://assets/HUD/UI Sheet.png" id="5_6axep"]
-[ext_resource type="Texture2D" uid="uid://dgmwgl7le0j" path="res://assets/HUD/Radar.png" id="6_basyl"]
-[ext_resource type="Script" path="res://assets/HUD/Radar.gd" id="7_x0bbd"]
 [ext_resource type="Texture2D" uid="uid://dh887p2uln6j" path="res://assets/HUD/UI Emotions/relief face.png" id="8_5hymx"]
 [ext_resource type="Texture2D" uid="uid://be6psg7pg37sy" path="res://assets/HUD/UI Emotions/look right face.png" id="8_8b1ov"]
 [ext_resource type="Texture2D" uid="uid://cmopp5lbqilt3" path="res://assets/HUD/UI Emotions/nervous face.png" id="8_hhnhh"]
 [ext_resource type="Texture2D" uid="uid://u1xqq67oomyg" path="res://assets/HUD/smile face.png" id="8_j06ix"]
 [ext_resource type="FontFile" uid="uid://b6j776xc5v64d" path="res://fonts/PixelifySans-Regular.ttf" id="8_x0bbd"]
 [ext_resource type="Shader" uid="uid://c80jc2w25k2mw" path="res://assets/HUD/glitch.gdshader" id="9_13aas"]
-[ext_resource type="Script" uid="uid://cjk5bcss5a74g" path="res://assets/HUD/dialog_box.gd" id="10_13aas"]
+[ext_resource type="Script" path="res://assets/HUD/part_choice.gd" id="part_choice"]
+[ext_resource type="Script" path="res://assets/HUD/ship_panel.gd" id="ship_panel"]
 [ext_resource type="Texture2D" uid="uid://jwwo8an3potp" path="res://assets/HUD/UI Emotions/look left face.png" id="10_vc4br"]
 [ext_resource type="Texture2D" uid="uid://ymmhrr3c5e20" path="res://assets/HUD/UI Emotions/scared face.png" id="11_5hymx"]
 [ext_resource type="Texture2D" uid="uid://c86vmfyieuv5m" path="res://assets/HUD/main health glow.png" id="15_pkyo2"]
 [ext_resource type="Texture2D" uid="uid://c01jc1kpw3o6v" path="res://assets/HUD/healthhud.png" id="15_uesjw"]
 [ext_resource type="Texture2D" uid="uid://bb3agdexemcun" path="res://assets/HUD/main red health glow.png" id="16_obky0"]
-[ext_resource type="Texture2D" uid="uid://b5kvc5d6xbshd" path="res://assets/HUD/controls ui.png" id="16_vc4br"]
 [ext_resource type="AudioStream" uid="uid://ds8dhq6grw34b" path="res://assets/audio/FX/electricity.ogg" id="17_1gu38"]
 [ext_resource type="AudioStream" uid="uid://bfu1c7j4w1i3g" path="res://assets/audio/FX/mascot speech.ogg" id="17_6k1te"]
-[ext_resource type="Texture2D" uid="uid://igi2ivbo2ggt" path="res://assets/HUD/issue controls.png" id="17_aoaac"]
-[ext_resource type="Texture2D" path="res://assets/HUD/issue controls mouse.png" id="18_mouse"]
 [ext_resource type="Texture2D" uid="uid://bcqp5gcuxfbso" path="res://assets/HUD/health decline sign.png" id="17_dufh6"]
 [ext_resource type="Texture2D" uid="uid://cjw5pal7iimab" path="res://assets/HUD/small health glow.png" id="17_xeqip"]
 [ext_resource type="Texture2D" uid="uid://bpfkywwlvfew" path="res://assets/HUD/small red health glow.png" id="20_dad8v"]
@@ -113,15 +110,15 @@ _data = {
 
 [sub_resource type="LabelSettings" id="LabelSettings_13aas"]
 line_spacing = 0.0
-font = ExtResource("8_x0bbd")
-font_size = 53
+font = ExtResource("3_y0j1j")
+font_size = 62
 font_color = Color(0.211765, 0.709804, 0.960784, 1)
 outline_size = 5
 outline_color = Color(0.0352941, 0.117647, 0.301961, 1)
 
 [sub_resource type="LabelSettings" id="LabelSettings_hhnhh"]
 line_spacing = 0.0
-font = ExtResource("8_x0bbd")
+font = ExtResource("3_y0j1j")
 font_size = 50
 font_color = Color(0.211765, 0.709804, 0.960784, 1)
 outline_size = 5
@@ -468,37 +465,6 @@ animations = [{
 "speed": 7.0
 }]
 
-[sub_resource type="Theme" id="Theme_s042t"]
-default_font_size = 32
-RichTextLabel/colors/default_color = Color(0.211765, 0.709804, 0.960784, 1)
-RichTextLabel/colors/font_outline_color = Color(0.0352941, 0.117647, 0.301961, 1)
-RichTextLabel/constants/outline_size = 4
-RichTextLabel/font_sizes/normal_font_size = 28
-RichTextLabel/fonts/normal_font = ExtResource("3_y0j1j")
-
-[sub_resource type="LabelSettings" id="LabelSettings_j06ix"]
-line_spacing = 0.0
-font = ExtResource("3_y0j1j")
-font_size = 26
-font_color = Color(0.14902, 0.517647, 0.807843, 1)
-outline_size = 4
-outline_color = Color(0.0352941, 0.117647, 0.301961, 1)
-
-[sub_resource type="LabelSettings" id="LabelSettings_3sx18"]
-line_spacing = 0.0
-font = ExtResource("3_y0j1j")
-font_size = 30
-font_color = Color(0.14902, 0.517647, 0.807843, 1)
-outline_size = 4
-outline_color = Color(0.0352941, 0.117647, 0.301961, 1)
-
-[sub_resource type="LabelSettings" id="LabelSettings_5hymx"]
-line_spacing = 0.0
-font = ExtResource("3_y0j1j")
-font_size = 36
-font_color = Color(0.384314, 0.427451, 0.513725, 1)
-outline_color = Color(0.0352941, 0.117647, 0.301961, 1)
-
 [sub_resource type="Curve" id="Curve_aoaac"]
 _data = [Vector2(0, 0.0166485), 0.0, 0.0, 0, 0, Vector2(0.470086, 0.936482), 1.25826, 1.25826, 0, 0, Vector2(0.702991, 0.95295), 0.0, 0.0, 0, 0, Vector2(1, 0), -4.65171, 0.0, 0, 0]
 point_count = 4
@@ -533,108 +499,6 @@ animations = [{
 }],
 "loop": true,
 "name": &"default",
-"speed": 5.0
-}]
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_fgx70"]
-atlas = ExtResource("16_vc4br")
-region = Rect2(92, 0, 92, 31)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_uxex0"]
-atlas = ExtResource("16_vc4br")
-region = Rect2(0, 0, 92, 31)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_qm7nb"]
-atlas = ExtResource("16_vc4br")
-region = Rect2(92, 0, 92, 31)
-
-[sub_resource type="SpriteFrames" id="SpriteFrames_0xjw8"]
-animations = [{
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_uxex0")
-}],
-"loop": true,
-"name": &"audible",
-"speed": 5.0
-}, {
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_qm7nb")
-}],
-"loop": true,
-"name": &"muted",
-"speed": 5.0
-}]
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_vc4br"]
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_6k1te"]
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_1gu38"]
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_uesjw"]
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_aoaac"]
-
-[sub_resource type="Theme" id="Theme_pkyo2"]
-Button/styles/disabled = SubResource("StyleBoxEmpty_vc4br")
-Button/styles/focus = SubResource("StyleBoxEmpty_6k1te")
-Button/styles/hover = SubResource("StyleBoxEmpty_1gu38")
-Button/styles/normal = SubResource("StyleBoxEmpty_uesjw")
-Button/styles/pressed = SubResource("StyleBoxEmpty_aoaac")
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_pnjfb"]
-atlas = ExtResource("17_aoaac")
-region = Rect2(0, 0, 91, 31)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_v4qfj"]
-atlas = ExtResource("17_aoaac")
-region = Rect2(91, 0, 91, 31)
-
-[sub_resource type="SpriteFrames" id="SpriteFrames_mqcfg"]
-animations = [{
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_pnjfb")
-}],
-"loop": true,
-"name": &"audible",
-"speed": 5.0
-}, {
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_v4qfj")
-}],
-"loop": true,
-"name": &"muted",
-"speed": 5.0
-}]
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_mouse1"]
-atlas = ExtResource("18_mouse")
-region = Rect2(0, 0, 91, 31)
-
-[sub_resource type="AtlasTexture" id="AtlasTexture_mouse2"]
-atlas = ExtResource("18_mouse")
-region = Rect2(91, 0, 91, 31)
-
-[sub_resource type="SpriteFrames" id="SpriteFrames_mouse"]
-animations = [{
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_mouse1")
-}],
-"loop": true,
-"name": &"audible",
-"speed": 5.0
-}, {
-"frames": [{
-"duration": 1.0,
-"texture": SubResource("AtlasTexture_mouse2")
-}],
-"loop": true,
-"name": &"muted",
 "speed": 5.0
 }]
 
@@ -920,8 +784,6 @@ _data = {
 [node name="HUD" type="CanvasLayer"]
 script = ExtResource("1_lbn2g")
 score_for_complete_bar = 1000
-xp_score_color_flash = Color(0.627883, 0.866017, 0.998356, 1)
-mouse_controls = SubResource("SpriteFrames_mouse")
 
 [node name="Signs" type="Control" parent="."]
 layout_mode = 3
@@ -947,27 +809,6 @@ texture = SubResource("AtlasTexture_basyl")
 stretch_mode = 6
 script = ExtResource("4_jggq7")
 sprites = SubResource("SpriteFrames_13aas")
-
-[node name="Radar" type="TextureRect" parent="HUDUI"]
-self_modulate = Color(0, 0.141176, 0.333333, 1)
-layout_mode = 1
-anchors_preset = -1
-anchor_left = 0.212
-anchor_top = 0.821
-anchor_right = 0.212
-anchor_bottom = 0.821
-offset_left = -25.676
-offset_top = -50.96
-offset_right = 25.324
-offset_bottom = -0.960022
-grow_horizontal = 2
-grow_vertical = 2
-scale = Vector2(1.42661, 1.36473)
-pivot_offset = Vector2(25.9, 50)
-mouse_filter = 2
-texture = ExtResource("6_basyl")
-script = ExtResource("7_x0bbd")
-pause_duration = 0.5
 
 [node name="Bars" type="VBoxContainer" parent="HUDUI"]
 layout_mode = 1
@@ -1145,132 +986,18 @@ stretch_mode = 6
 script = ExtResource("4_jggq7")
 sprites = SubResource("SpriteFrames_5hymx")
 
-[node name="DialogBox" type="Control" parent="HUDUI"]
+[node name="Panel" type="Control" parent="HUDUI"]
 layout_mode = 1
-anchor_left = 0.37
-anchor_top = 0.698
-anchor_right = 0.651
-anchor_bottom = 0.914
-offset_left = 0.019989
-offset_top = 0.854004
-offset_right = -0.454041
-offset_bottom = 0.421997
-mouse_filter = 2
-script = ExtResource("10_13aas")
-default_name = "N/A"
-
-[node name="Dialog" type="RichTextLabel" parent="HUDUI/DialogBox"]
-layout_mode = 1
-anchors_preset = -1
-anchor_left = 0.113
-anchor_top = 0.079
-anchor_right = 0.895
-anchor_bottom = 0.757
-offset_left = 0.0599976
-offset_top = 0.0689993
-offset_right = -0.100006
-offset_bottom = -0.072998
-mouse_filter = 2
-theme = SubResource("Theme_s042t")
-text = "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Ut fringilla dignissim nulla "
-fit_content = true
-scroll_following = true
-shortcut_keys_enabled = false
-deselect_on_focus_loss_enabled = false
-drag_and_drop_selection_enabled = false
-
-[node name="Speaker" type="Label" parent="HUDUI/DialogBox"]
-layout_mode = 1
-anchors_preset = -1
-anchor_left = 0.376
-anchor_top = 0.778
-anchor_right = 0.376
-anchor_bottom = 0.968
-offset_left = 11.12
-offset_top = -0.0420074
-offset_right = 97.12
-offset_bottom = 0.0479889
-text = "E N. Stat"
-label_settings = SubResource("LabelSettings_j06ix")
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="Clock" type="Label" parent="HUDUI/DialogBox"]
-layout_mode = 1
-anchors_preset = -1
-anchor_left = 0.99
-anchor_top = 0.895
-anchor_right = 0.99
-anchor_bottom = 0.895
-offset_left = -114.2
-offset_top = -22.155
-offset_right = -23.2
-offset_bottom = 12.845
-text = "12:33 AM"
-label_settings = SubResource("LabelSettings_3sx18")
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="XP" type="Control" parent="HUDUI"]
-layout_mode = 1
-anchor_left = 0.145
-anchor_top = 0.693
-anchor_right = 0.296
-anchor_bottom = 0.718
-offset_left = 0.669983
-offset_top = 0.239014
-offset_right = -1.784
-offset_bottom = 27.314
-mouse_filter = 2
-
-[node name="Score" type="Label" parent="HUDUI/XP"]
-layout_mode = 2
-anchor_left = 0.886
-anchor_top = 0.469
-anchor_right = 1.46
-anchor_bottom = 1.306
-offset_left = 0.0279999
-offset_top = 0.0189991
-offset_right = 0.0799561
-offset_bottom = 0.00599289
-text = "1000000"
-label_settings = SubResource("LabelSettings_5hymx")
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="BarContainer" type="Control" parent="HUDUI/XP"]
-layout_mode = 2
-anchors_preset = 0
-anchor_left = 0.995
-anchor_top = 0.188
-anchor_right = 0.995
-anchor_bottom = 0.29
-offset_left = -116.99
-offset_top = 0.0169992
-offset_right = 0.00999451
-offset_bottom = 0.0189991
-mouse_filter = 2
-
-[node name="Background" type="ColorRect" parent="HUDUI/XP/BarContainer"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
+anchors_preset = 2
+anchor_top = 1.0
 anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
+offset_left = 136.0
+offset_top = -1421.0
+offset_right = 1136.0
+offset_bottom = -21.0
+grow_vertical = 0
 mouse_filter = 2
-color = Color(0.203922, 0.235294, 0.360784, 1)
-
-[node name="Bar" type="ColorRect" parent="HUDUI/XP/BarContainer"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-pivot_offset = Vector2(117, 2.5)
-mouse_filter = 2
-color = Color(0.384314, 0.427451, 0.513725, 1)
+script = ExtResource("ship_panel")
 
 [node name="HPIncrease" type="TextureRect" parent="HUDUI"]
 modulate = Color(1, 1, 1, 0)
@@ -1504,70 +1231,30 @@ scale_amount_min = 2.0
 scale_amount_max = 2.0
 scale_amount_curve = SubResource("Curve_aoaac")
 
-[node name="Controls" type="TextureRect" parent="."]
+[node name="KeyBadge" type="HBoxContainer" parent="."]
 anchors_preset = 3
 anchor_left = 1.0
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -327.0
-offset_top = -112.0
+offset_left = -75.0
+offset_top = -93.0
 offset_right = -35.0
-offset_bottom = -38.0
+offset_bottom = -50.0
 grow_horizontal = 0
 grow_vertical = 0
-texture = SubResource("AtlasTexture_fgx70")
-stretch_mode = 6
-script = ExtResource("4_jggq7")
-sprites = SubResource("SpriteFrames_0xjw8")
+theme_override_constants/separation = 5
+alignment = 2
+script = ExtResource("key_badge")
 
-[node name="MuteButton" type="Button" parent="Controls"]
-layout_mode = 1
-anchors_preset = -1
-anchor_left = 0.75
-anchor_top = 0.162
-anchor_right = 0.962
-anchor_bottom = 0.892
-offset_left = -1.52588e-05
-offset_top = 0.0120001
-offset_right = 0.0959778
-offset_bottom = -0.00800323
-theme = SubResource("Theme_pkyo2")
-theme_type_variation = &"FlatButton"
-flat = true
-
-[node name="ControlsIssue" type="TextureRect" parent="."]
-visible = false
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
+[node name="PartChoice" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -327.0
-offset_top = -112.0
-offset_right = -35.0
-offset_bottom = -38.0
-grow_horizontal = 0
-grow_vertical = 0
-texture = SubResource("AtlasTexture_pnjfb")
-stretch_mode = 6
-script = ExtResource("4_jggq7")
-sprites = SubResource("SpriteFrames_mqcfg")
-
-[node name="MuteButton" type="Button" parent="ControlsIssue"]
-layout_mode = 1
-anchors_preset = -1
-anchor_left = 0.75
-anchor_top = 0.162
-anchor_right = 0.962
-anchor_bottom = 0.892
-offset_left = -1.52588e-05
-offset_top = 0.0120001
-offset_right = 0.0959778
-offset_bottom = -0.00800323
-theme = SubResource("Theme_pkyo2")
-theme_type_variation = &"FlatButton"
-flat = true
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("part_choice")
 
 [node name="VHS" type="TextureRect" parent="."]
 material = SubResource("ShaderMaterial_13aas")
@@ -1598,5 +1285,3 @@ stream = ExtResource("17_6k1te")
 volume_db = -5.0
 bus = &"Sound FX"
 
-[connection signal="pressed" from="Controls/MuteButton" to="." method="_on_mute_button_pressed"]
-[connection signal="pressed" from="ControlsIssue/MuteButton" to="." method="_on_mute_button_pressed"]

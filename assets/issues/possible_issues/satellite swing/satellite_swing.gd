@@ -3,6 +3,7 @@ extends MiniGame
 const SATELLITES := preload("res://assets/issues/possible_issues/shared/sprites/satellites.png")
 const SATELLITE_GLOW := Color("2684ce")
 const SATELLITE_PACES: Array[float] = [6.0, 3.0, 3.0, 4.0, 5.0, 8.0, 6.0]
+const FALLING_FAST: float = 260.0
 const SATELLITE_FRAMES: int = 8
 const DRIFT: float = 16.0
 const HELD_DRIFT: float = 0.35
@@ -402,30 +403,34 @@ func _paint_barrel(barrel: Dictionary) -> void:
 	glow(at, 46, Color("ff4d4f") if barrel.red else Color("2684ce"), 0.36)
 	sprite(RED_BARREL if barrel.red else BLUE_BARREL, BARREL_CELL, at)
 
+func _paint_shadow(at: Vector2, color: Color) -> void:
+	if hooked:
+		hero_move_shadow("swing", at, lean, false, color)
+	else:
+		hero_shadow("mid", 5, at, lean, false, color)
+
 func _paint_hero(done: bool) -> void:
 	if done:
 		glow(hero_at, 90, TEAL, 0.45)
 		_paint_rope(swing_rope)
-		hero("up", 4, hero_at)
+		hero_move("win", hero_at)
 		return
-	var tilt := lean
-	var pose := "mid"
-	var frame := 4 if hooked else 5
-	if phase == Phase.READY:
-		pose = "idle"
-		frame = int(clock * 6.0) % 7
-		tilt = 0.0
-	elif hurt_for > 0.0 or (not hooked and speed.y > 260):
-		pose = "halt"
-		frame = 2
 	for old in old_ropes:
 		_paint_rope(old)
 	for i in range(ghosts.size() - 1, 0, -2):
-		hero_shadow(pose, frame, ghosts[i], tilt, false, Color(TEAL, 0.24 - 0.02 * i))
+		_paint_shadow(ghosts[i], Color(TEAL, 0.24 - 0.02 * i))
 	if hooked:
 		_paint_rope(swing_rope)
 	glow(hero_at, 46, Color("ff4d4f") if hurt_for > 0.0 else TEAL, 0.3)
-	hero(pose, frame, hero_at, tilt, false, 0.85 if safe_for > 0.0 else 1.0)
+	var alpha := 0.85 if safe_for > 0.0 else 1.0
+	if phase == Phase.READY:
+		hero("idle", int(clock * 6.0) % 7, hero_at)
+	elif hurt_for > 0.0 or (not hooked and speed.y > FALLING_FAST):
+		hero_move("hit", hero_at, lean, false, alpha)
+	elif hooked:
+		hero_move("swing", hero_at, lean, false, alpha)
+	else:
+		hero("mid", 5, hero_at, lean, false, alpha)
 	if safe_for > 0.0:
 		dashed_circle(hero_at + Vector2(3, 6), 42)
 

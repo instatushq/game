@@ -10,6 +10,11 @@ signal direction_changed_while_moving(old_direction: MovementDirection, new_dire
 var frozen: bool = false
 var can_control: bool = false
 const MAX_RADIUS := 165
+const FULL_SPEED_REACH: float = 2.0
+const SLOWEST: float = 0.6
+const ARRIVED: float = 4.0
+const LONGEST_FLIGHT: float = 4.0
+const CHANGED_MIND: float = 140.0
 @export var movement_speed: float = 300.0
 @export var maximum_speed: float = 300.0
 @export var damping: float = 0.0
@@ -36,7 +41,11 @@ var current_direction: MovementDirection = MovementDirection.FORWARD
 const MOVEMENT_DEADZONE_PERCENTAGE: float = 0.5
 var joystick_movement_vector: Vector2 = Vector2.ZERO
 var _has_movement_begun_already: bool = false
-var using_keyboard: bool = true
+var _flying_to: Vector2 = Vector2.INF
+var _flying_for: float = 0.0
+var _pointer: Vector2 = Vector2.ZERO
+var _clicked_at: Vector2 = Vector2.ZERO
+var _is_following_mouse: bool = false
 
 func _ready() -> void:
 	idle_timer.start()
@@ -46,31 +55,41 @@ func _ready() -> void:
 	direction_changed_while_moving.connect(_handle_direction_changed_while_moving)
 	internal_ship.on_ship_revived.connect(func(): astronaut_flashlight.on_ship_revived())
 	internal_ship.on_ship_broken.connect(_on_internal_ship_broke)
-	game_manager.on_solving_puzzle_changed.connect(func(solving: bool) -> void: visible = not solving)
+	game_manager.on_solving_puzzle_changed.connect(_on_solving_puzzle_changed)
+
+## The mouse ends up anywhere during a mini game, so it only counts once it moves again.
+func _on_solving_puzzle_changed(is_solving: bool) -> void:
+	visible = not is_solving
+	velocity = Vector2.ZERO
+	_flying_to = Vector2.INF
+	_is_following_mouse = false
 
 func _on_internal_ship_broke() -> void:
 	astronaut_flashlight.on_ship_broken(_has_movement_begun_already)
 
-func _process(_delta: float) -> void:
-	astronaut_sprite.modulate = internal_ship.ship_sprite.modulate
-	
+func _process(delta: float) -> void:
+	internal_ship.picture.light_the_astronaut(astronaut_sprite.material)
 	if can_control:
-		var keyboard_input = Vector2.ZERO
-		var vertical_axis = Input.get_axis("move_up", "move_down")
-		var horizontal_axis = Input.get_axis("move_left", "move_right")
-		keyboard_input.x = horizontal_axis
-		keyboard_input.y = vertical_axis
-		
-		if keyboard_input.length() > 0.1 and not using_keyboard:
-			using_keyboard = true
-
-		if using_keyboard:
-			joystick_movement_vector = keyboard_input.normalized()
-		else:
-			handle_mouse_movement()
-
-	
+		joystick_movement_vector = _steer(delta)
 	handle_animation(joystick_movement_vector)
+
+func _steer(delta: float) -> Vector2:
+	var keys := Input.get_vector("move_left", "move_right", "move_up", "move_down")
+	if keys != Vector2.ZERO:
+		_flying_to = Vector2.INF
+		_is_following_mouse = false
+		return keys.normalized()
+	if is_flying_to_a_place():
+		return _fly_on_its_own(delta)
+	return _follow_mouse() if _is_following_mouse else Vector2.ZERO
+
+func _input(event: InputEvent) -> void:
+	if not can_control or game_manager.is_solving_puzzle or not event is InputEventMouse:
+		return
+	_is_following_mouse = true
+	_pointer = event.position
+	if _pointer.distance_to(_clicked_at) > CHANGED_MIND:
+		_flying_to = Vector2.INF
 
 func toggle_control(new_can_control: bool) -> void:
 	can_control = new_can_control
@@ -124,29 +143,29 @@ func _physics_process(delta: float) -> void:
 	
 	move_and_slide()
 
-func _input(event: InputEvent) -> void:
-	if not can_control:
-		return
-	
-	# Check if mouse moves outside radius zone to switch to mouse input
-	if event is InputEventMouseMotion:
-		var mouse_global_pos = get_global_mouse_position()
-		var distance_to_mouse = global_position.distance_to(mouse_global_pos)
-		var max_radius_scaled = MAX_RADIUS / main_camera.zoom.x
-		
-		if distance_to_mouse > max_radius_scaled:
-			using_keyboard = false
+## Flies there on its own until the player presses a key or moves the mouse away.
+func fly_to(place: Vector2, clicked_at: Vector2) -> void:
+	_flying_to = place
+	_flying_for = 0.0
+	_clicked_at = clicked_at
 
-func handle_mouse_movement() -> void:
-	var mouse_global_pos = get_global_mouse_position()
-	var distance_to_mouse = global_position.distance_to(mouse_global_pos)
-	var max_radius_scaled = MAX_RADIUS / main_camera.zoom.x
-	
-	if distance_to_mouse > max_radius_scaled:
-		var direction_to_mouse = (mouse_global_pos - global_position).normalized()
-		joystick_movement_vector = direction_to_mouse
-	else:
-		joystick_movement_vector = Vector2.ZERO
+func is_flying_to_a_place() -> bool:
+	return _flying_to != Vector2.INF
+
+func _fly_on_its_own(delta: float) -> Vector2:
+	_flying_for += delta
+	var way := _flying_to - global_position
+	if way.length() < ARRIVED or _flying_for > LONGEST_FLIGHT:
+		_flying_to = Vector2.INF
+		return Vector2.ZERO
+	return way.normalized()
+
+func _follow_mouse() -> Vector2:
+	var way := get_canvas_transform().affine_inverse() * _pointer - global_position
+	var near := MAX_RADIUS / main_camera.zoom.x
+	if way.length() < near:
+		return Vector2.ZERO
+	return way.normalized() * clampf(way.length() / (near * FULL_SPEED_REACH), SLOWEST, 1.0)
 
 func handle_animation(movement_vector: Vector2) -> void:
 	if movement_vector.length() <= MOVEMENT_DEADZONE_PERCENTAGE:

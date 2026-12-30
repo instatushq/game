@@ -3,6 +3,8 @@ extends Node2D
 class_name Issues
 
 const MOST_AT_ONCE: int = 3
+const FIXES_BEFORE_HARD: int = 2
+const HARD_CHANCE: float = 0.3
 
 @export var chance_of_issues: int = 50
 var possible_zones: Array[IssueArea2D] = []
@@ -12,9 +14,10 @@ var is_issue_open: bool = false
 @onready var game_manager: GameManager = get_node("/root/Game/GameManager")
 @onready var timer: Timer = $Timer
 @onready var issue_resolved_sound: AudioStreamPlayer = $IssueSolved
-@onready var issues_randomizer: IssuesRandomizer = $IssuesRandomizer
+@onready var deck: IssueDeck = $Deck
 @onready var difficulty_manager: DifficultyOrganizer = DifficultyManager
 @onready var first_zone: IssueArea2D = $Center
+var _zone_to_open: IssueArea2D = null
 var _spawned_issues_count: int = 0
 var _fixed_issues_count: int = 0
 
@@ -34,15 +37,13 @@ func _ready() -> void:
 		zone.body_entered.connect(_on_area_entered.bind(zone))
 		zone.body_exited.connect(_on_area_exited.bind(zone))
 
-	## Every run opens with the first mini game in the list.
-	var possible_issues_weights: Array[float] = []
-	for index in Later.mini_game_paths.size():
-		possible_issues_weights.append(1.0 if index == 0 else 0.0)
-	issues_randomizer.init_weights_with_weights(possible_issues_weights)
+	deck.open(Later.mini_game_paths.size())
 
 func _on_area_entered(body: Node, zone: IssueArea2D) -> void:
 	last_entered_zone = zone
 	zone_body_entered.emit(zone, body)
+	if zone == _zone_to_open and game_manager.astronaut.is_flying_to_a_place():
+		_open_issue_in(zone)
 
 func _on_area_exited(body: Node, zone: IssueArea2D) -> void:
 	if last_entered_zone == zone:
@@ -50,11 +51,22 @@ func _on_area_exited(body: Node, zone: IssueArea2D) -> void:
 	zone_body_exited.emit(zone, body)
 
 func _input(_event: InputEvent) -> void:
-	if not Input.is_action_just_pressed("interact") or game_manager.is_solving_puzzle:
+	if Input.is_action_just_pressed("interact"):
+		_open_issue_in(last_entered_zone)
+
+## Flies the astronaut to the computer first, unless they are already there.
+func fly_and_open(zone: IssueArea2D, clicked_at: Vector2) -> void:
+	if zone == last_entered_zone:
+		_open_issue_in(zone)
 		return
-	var current_issue := issue_in(last_entered_zone)
-	if current_issue == null:
+	_zone_to_open = zone
+	game_manager.astronaut.fly_to(zone.global_position, clicked_at)
+
+func _open_issue_in(zone: IssueArea2D) -> void:
+	var current_issue := issue_in(zone)
+	if current_issue == null or game_manager.is_solving_puzzle or game_manager.is_choosing_part or game_manager.is_dead_already:
 		return
+	_zone_to_open = null
 	current_issue.open_issue()
 	is_issue_open = true
 	game_manager.is_solving_puzzle = true
@@ -78,10 +90,10 @@ func _generate_random_issue(zone: IssueArea2D) -> void:
 	var broken_already: Array[int] = []
 	for issue in current_issues.values():
 		broken_already.append(Later.mini_game_paths.find(issue.scene_file_path))
-	var random_issue_index = issues_randomizer.get_random_index(broken_already)
-	issues_randomizer.step_randomizer(random_issue_index)
-	var issue_instance: Issue = Later.mini_games[random_issue_index].instantiate()
+	var issue_instance: Issue = Later.mini_games[deck.deal(broken_already)].instantiate()
 	issue_instance.game_manager = game_manager
+	if _should_be_hard(issue_instance):
+		issue_instance.make_hard()
 	game_manager.game_track.prepare(issue_instance.track)
 	get_tree().current_scene.add_child(issue_instance)
 	issue_instance.issue_resolved.connect(_on_issue_resolved.bind(zone, issue_instance))
@@ -94,8 +106,14 @@ func _generate_random_issue(zone: IssueArea2D) -> void:
 	_spawned_issues_count += 1
 	on_issue_generated.emit(zone, current_issues.size())
 
+## One hard problem at a time, so there is always an easier one to pick.
+func _should_be_hard(issue: Issue) -> bool:
+	if not issue.can_be_hard or game_manager.fixes < FIXES_BEFORE_HARD:
+		return false
+	return randf() < HARD_CHANCE and not current_issues.values().any(func(other): return other.is_hard)
+
 func _on_timer_timeout() -> void:
-	if not Later.are_mini_games_ready() or current_issues.size() >= MOST_AT_ONCE: return
+	if game_manager.is_choosing_part or not Later.are_mini_games_ready() or current_issues.size() >= MOST_AT_ONCE: return
 	if _spawned_issues_count == 0:
 		_generate_random_issue(first_zone)
 		return
@@ -108,7 +126,7 @@ func _on_issue_resolved(zone: IssueArea2D, issue_instance: Issue) -> void:
 	_fixed_issues_count += 1
 	if _fixed_issues_count % game_manager.increase_difficulty_each_game == 0:
 		difficulty_manager.increase_difficulty()
-	issue_instance.xp_won = game_manager.reward_fix(issue_instance.did_well)
+	issue_instance.xp_won = game_manager.reward_fix(issue_instance)
 	on_issue_resolved.emit(zone, issue_instance)
 	issue_resolved_sound.play()
 	_remove_issue(zone, issue_instance)

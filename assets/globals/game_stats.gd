@@ -10,6 +10,7 @@ const CHECK_IN_DELAY: float = 30.0
 var current_score: int = 0
 var repairs: int = 0
 var run_id: String = ""
+var up_for: float = 0.0
 
 var _tries: int = 0
 var _request := HTTPRequest.new()
@@ -32,10 +33,14 @@ func start_run() -> void:
 	run_id = ""
 	current_score = 0
 	repairs = 0
+	up_for = 0.0
 	_tries = 0
 	_retry.stop()
 	_check_in.start(CHECK_IN_DELAY)
 	_ask_for_run()
+
+func follow_time(delta: float) -> void:
+	up_for += delta
 
 func finish_run() -> void:
 	_check_in.stop()

@@ -1,6 +1,9 @@
 [gd_scene format=3 uid="uid://jjb3c4igolbf"]
 
-[ext_resource type="Script" path="res://assets/environment/drawn_sky.gd" id="sky"]
+[ext_resource type="Script" path="res://assets/issues/possible_issues/barrel invader/flying_sky.gd" id="sky"]
+[ext_resource type="Texture2D" path="res://assets/issues/possible_issues/shared/places/barrel_sky.png" id="place"]
+[ext_resource type="Texture2D" path="res://assets/issues/possible_issues/shared/places/barrel_far.png" id="far_clouds"]
+[ext_resource type="Texture2D" path="res://assets/issues/possible_issues/shared/places/barrel_near.png" id="near_clouds"]
 [ext_resource type="Script" uid="uid://5xn2u6ui2yf" path="res://assets/issues/issue.gd" id="1_geevi"]
 [ext_resource type="Script" uid="uid://cqj0wt1hgd1vv" path="res://assets/issues/possible_issues/barrel invader/barrel_invader.gd" id="2_pm5jl"]
 [ext_resource type="PackedScene" uid="uid://dw0ggx5ydt1qa" path="res://assets/walls/camera walls.tscn" id="22_4kruc"]
@@ -40,9 +43,11 @@ outline_color = Color(0, 0, 0, 1)
 script = ExtResource("1_geevi")
 title = "Barrel invader"
 how_to = "Shoot the barrels"
+cause = "Bots keep coming"
 seconds = 70
 power = 20
 track = "barrel-invader"
+keys = Array[StringName]([&"wasd", &"mouse"])
 spawn_position = Vector2(0, 0)
 hide_vignette = true
 hp_revive_per_issue_segment = 4
@@ -53,10 +58,9 @@ script = ExtResource("2_pm5jl")
 
 [node name="Sky" type="Node2D" parent="Game"]
 script = ExtResource("sky")
-picture_place = Vector2(690, -60)
-paths = Vector3(250, 340, 440)
-path_marks = Vector2(2.3, 2.55)
-star_speed = 0.0
+place = ExtResource("place")
+clouds = Array[Texture2D]([ExtResource("far_clouds"), ExtResource("near_clouds")])
+cloud_speeds = Array[float]([5.0, 14.0])
 
 [node name="Shots" type="Node2D" parent="Game"]
 

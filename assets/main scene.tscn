@@ -370,7 +370,7 @@ unique_name_in_owner = true
 position = Vector2(8, 37)
 movement_speed = 60.0
 maximum_speed = 60.0
-damping = 2.0
+damping = 3.5
 acceleration = 100.0
 deceleration = 100.0
 

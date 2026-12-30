@@ -2,9 +2,16 @@ class_name Issue extends Node2D
 
 const ROUGH_POWER: int = 8
 const RESULT_TIME: float = 1.7
+const LEAVE_TIME: float = 1.5
+const LEAVE_COST: int = 5
+const SKILL_PER_POWER: int = 5
+const CLEAN_ROUND_SKILL: int = 100
+const MOST_SKILL: int = 500
 
 @export var title: String = ""
 @export var how_to: String = ""
+@export var cause: String = ""
+@export var can_be_hard: bool = true
 @export var seconds: int = 45
 @export var has_time_limit: bool = true
 @export_range(0, 100) var power: int = 25
@@ -15,18 +22,14 @@ const RESULT_TIME: float = 1.7
 @export var spawn_position: Vector2 = Vector2(5000, 5000)
 @export var hide_vignette: bool = false
 @export var allow_abort: bool = true
-@export var uses_mouse: bool = false
+@export var keys: Array[StringName] = [&"wasd"]
 @export_range(-1, 10) var hp_revive_per_issue_segment: int = 2
 @export_range(0, 10) var hp_loss_per_issue_segment_failed: int = 2
 @export_range(0, 10) var max_issue_segment_count: int = 10
 
-var abort_ui: PackedScene = preload("res://assets/issues/abort_ui.tscn")
-@onready var abort_ui_instance: CanvasLayer = null
-@onready var abort_loading_bar = null
 @onready var custom_camera: Camera2D = null
 @onready var canvas_layer: CanvasLayer = null
 @onready var scene_root = get_tree().root.get_child(get_tree().root.get_children().size() - 1)
-@onready var abort_timer: Timer = Timer.new()
 
 #assigned on ready from issues.gd
 var game_manager: GameManager = null
@@ -34,11 +37,22 @@ var game_manager: GameManager = null
 var main_camera: Camera2D = null
 var is_open: bool = false
 var is_waiting: bool = false
+var leaving_for: float = 0.0
+var is_leaving_by_tap: bool = false
+var is_under_meter: bool = false
 var is_finished: bool = false
 var did_well: bool = true
 var summary: String = ""
 var result_place: Vector2 = Vector2.INF
 var xp_won: int = 0
+var skill: int = 0
+var had_mistake: bool = false
+var is_hard: bool = false
+var is_rushed: bool = false
+var has_spent_fuse: bool = false
+var born_at: int = Time.get_ticks_msec()
+var is_best_round: bool = false
+var finished_at: int = 0
 var draw_signs: Callable
 
 signal issue_resolved
@@ -72,7 +86,6 @@ func _ready() -> void:
 	issue_resolved.connect(close_issue)
 	issue_failed.connect(close_issue)
 	issue_aborted.connect(abort_issue)
-	abort_timer.timeout.connect(abort_issue)
 	custom_camera = _find_camera2d(self)
 	canvas_layer = _find_canvas_layer(self)
 	if game_manager != null:
@@ -83,18 +96,6 @@ func _ready() -> void:
 	
 	global_position = spawn_position
 	visible = default_visibility
-	
-	abort_timer.one_shot = true
-	add_child(abort_timer)
-
-	abort_ui_instance = abort_ui.instantiate()
-	add_child(abort_ui_instance)
-	abort_ui_instance.visible = false
-	abort_loading_bar = abort_ui_instance.get_node("Container/Background/BarBG2")
-	abort_loading_bar.scale.x = 0
-	
-	# for testing bugs
-	# open_issue()
 
 func open_issue() -> void:
 	is_open = true
@@ -115,33 +116,54 @@ func close_issue() -> void:
 
 	issue_closed.emit()
 
-func _input(event: InputEvent) -> void:
-	if not allow_abort or not is_open or is_finished: return
-	if event.is_action_pressed("abort"):
-		if abort_timer.is_stopped() or abort_timer.paused:
-			abort_timer.start(1.5)
-			abort_ui_instance.visible = true
-	elif event.is_action_released("abort"):
-		abort_timer.stop()
-		abort_loading_bar.scale.x = 0
-		abort_ui_instance.visible = false
+## Hold Q to leave, or tap it once in the corner. A second tap stays.
+func toggle_leaving() -> void:
+	is_leaving_by_tap = not is_leaving_by_tap
 
-func _physics_process(_delta: float) -> void:
-	if not abort_timer.paused and not abort_timer.is_stopped():
-		var time_progress = clamp(1 - (abort_timer.time_left / abort_timer.wait_time), 0, 1)
-		abort_loading_bar.scale.x = time_progress
+func _physics_process(delta: float) -> void:
+	if not allow_abort or not is_open or is_finished:
+		return
+	if not is_leaving_by_tap and not Input.is_action_pressed("abort"):
+		leaving_for = 0.0
+		return
+	leaving_for += delta
+	if leaving_for >= LEAVE_TIME:
+		abort_issue()
 
 func abort_issue() -> void:
-	abort_ui_instance.visible = false
 	if is_open:
 		close_issue()
 		issue_aborted.emit()
 
 func on_issue_segment_success() -> void:
+	skill += hp_revive_per_issue_segment * SKILL_PER_POWER
 	issue_segment_success.emit()
 
 func on_issue_segment_failed() -> void:
+	had_mistake = true
 	issue_segment_failed.emit()
+
+## The hardest level, for twice the power and twice the XP.
+func make_hard() -> void:
+	is_hard = true
+	power *= 2
+
+func pays_double() -> bool:
+	return is_hard or is_rushed
+
+func age() -> float:
+	return (Time.get_ticks_msec() - born_at) / 1000.0
+
+func level() -> int:
+	return DifficultyOrganizer.DIFFICULTY.INSANE if is_hard else DifficultyManager.current_difficulty
+
+## A spare fuse takes the first mistake of every round.
+func spend_fuse(at: Vector2) -> bool:
+	if has_spent_fuse or game_manager == null or not game_manager.has_part(PartChoice.FUSE):
+		return false
+	has_spent_fuse = true
+	issue_noted.emit("The fuse took it", at, PixelInk.GOLD, 1.5, false)
+	return true
 
 func earned_power() -> int:
 	return power if did_well else ROUGH_POWER
@@ -150,8 +172,12 @@ func finish(well: bool, result: String) -> void:
 	is_finished = true
 	did_well = well
 	summary = result
-	abort_timer.stop()
-	abort_ui_instance.visible = false
+	leaving_for = 0.0
+	finished_at = Time.get_ticks_msec()
+	if did_well and not had_mistake:
+		skill += CLEAN_ROUND_SKILL
+	skill = clampi(skill, 0, MOST_SKILL)
+	is_best_round = BestRounds.record(title, skill)
 
 func finish_and_close(well: bool, result: String) -> void:
 	if is_finished: return
