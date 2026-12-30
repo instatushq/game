@@ -1,0 +1,50 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://assets/game over/past_race_row.gd" id="row"]
+[ext_resource type="FontFile" uid="uid://bxyhcqr4at0jk" path="res://fonts/munro-small.ttf" id="font"]
+
+[sub_resource type="StyleBoxEmpty" id="none"]
+
+[sub_resource type="StyleBoxFlat" id="lit"]
+bg_color = Color(0.0352941, 0.117647, 0.301961, 1)
+
+[sub_resource type="LabelSettings" id="words"]
+font = ExtResource("font")
+font_size = 56
+
+[node name="Race" type="Button"]
+custom_minimum_size = Vector2(998, 71)
+size_flags_horizontal = 0
+mouse_default_cursor_shape = 2
+theme_override_styles/normal = SubResource("none")
+theme_override_styles/hover = SubResource("none")
+theme_override_styles/pressed = SubResource("none")
+theme_override_styles/focus = SubResource("lit")
+script = ExtResource("row")
+
+[node name="Month" type="Label" parent="."]
+layout_mode = 0
+offset_left = 23.0
+offset_right = 345.0
+offset_bottom = 71.0
+label_settings = SubResource("words")
+vertical_alignment = 1
+
+[node name="Winner" type="Label" parent="."]
+layout_mode = 0
+offset_left = 353.0
+offset_right = 712.0
+offset_bottom = 71.0
+label_settings = SubResource("words")
+vertical_alignment = 1
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="Score" type="Label" parent="."]
+layout_mode = 0
+offset_left = 720.0
+offset_right = 960.0
+offset_bottom = 71.0
+label_settings = SubResource("words")
+horizontal_alignment = 2
+vertical_alignment = 1

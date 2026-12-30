@@ -1,0 +1,53 @@
+class_name RaceResults extends Node
+
+## Reads the races from the server. What it has already read shows again at once, and only the current race is read again.
+
+signal races_loaded(races: Dictionary)
+signal players_loaded(players: Array)
+signal players_failed
+
+const ADDRESS: String = "https://api.instatus.com/game"
+const CURRENT: String = "current"
+const ALL_TIME: String = "all-time"
+const MOST_PLAYERS: int = 50
+
+@onready var races_request: HTTPRequest = $Races
+@onready var players_request: HTTPRequest = $Players
+
+var _players_by_race: Dictionary = {}
+var _asked_race: String = ""
+
+func _ready() -> void:
+	for request: HTTPRequest in [races_request, players_request]:
+		request.set_tls_options(TLSOptions.client_unsafe())
+	races_request.request_completed.connect(_on_races_completed)
+	players_request.request_completed.connect(_on_players_completed)
+
+func load_races() -> void:
+	races_request.request(ADDRESS + "/races")
+
+func load_players(asked_race: String) -> void:
+	stop_loading_players()
+	_asked_race = asked_race
+	if _players_by_race.has(asked_race):
+		players_loaded.emit(_players_by_race[asked_race])
+		if asked_race != CURRENT:
+			return
+	var path := "/leaderboard" if asked_race == ALL_TIME else "/races/" + asked_race
+	players_request.request("%s%s?players=%d" % [ADDRESS, path, MOST_PLAYERS])
+
+func stop_loading_players() -> void:
+	players_request.cancel_request()
+
+func _on_races_completed(_result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	var races = JSON.parse_string(body.get_string_from_utf8()) if code == 200 else null
+	if races is Dictionary:
+		races_loaded.emit(races)
+
+func _on_players_completed(_result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	var players = JSON.parse_string(body.get_string_from_utf8()) if code == 200 else null
+	if players is Array:
+		_players_by_race[_asked_race] = players
+		players_loaded.emit(players)
+	elif not _players_by_race.has(_asked_race):
+		players_failed.emit()

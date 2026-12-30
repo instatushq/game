@@ -4,6 +4,9 @@
 [ext_resource type="Script" uid="uid://cy4uajxv2llta" path="res://assets/game over/leaderboard.gd" id="ui"]
 [ext_resource type="PackedScene" uid="uid://bvwxedgu7n73u" path="res://assets/game over/leaderboard_entry.tscn" id="entry"]
 [ext_resource type="FontFile" uid="uid://bxyhcqr4at0jk" path="res://fonts/munro-small.ttf" id="font"]
+[ext_resource type="Script" path="res://assets/game over/past_races.gd" id="past"]
+[ext_resource type="PackedScene" path="res://assets/game over/past_race_row.tscn" id="past_row"]
+[ext_resource type="Script" path="res://assets/game over/race_results.gd" id="results"]
 
 [sub_resource type="StyleBoxFlat" id="main"]
 bg_color = Color(0.0196078, 0.262745, 0.247059, 1)
@@ -93,6 +96,10 @@ font = ExtResource("font")
 font_size = 38
 font_color = Color(0.384314, 0.427451, 0.513725, 1)
 
+[sub_resource type="LabelSettings" id="note"]
+font = ExtResource("font")
+font_size = 38
+
 [sub_resource type="LabelSettings" id="yours"]
 font = ExtResource("font")
 font_size = 56
@@ -178,11 +185,39 @@ offset_left = 135.0
 offset_top = 109.0
 offset_right = 1136.0
 offset_bottom = 191.0
-text = "The Space Race"
 label_settings = SubResource("title")
 vertical_alignment = 1
 
-[node name="RankHead" type="Label" parent="Leaderboard"]
+[node name="Small" type="HBoxContainer" parent="Leaderboard"]
+layout_mode = 0
+offset_left = 135.0
+offset_top = 60.0
+offset_right = 1136.0
+offset_bottom = 112.0
+theme_override_constants/separation = 30
+
+[node name="Race" type="Label" parent="Leaderboard/Small"]
+layout_mode = 2
+size_flags_vertical = 1
+text = "The Space Race"
+label_settings = SubResource("head")
+vertical_alignment = 1
+
+[node name="Note" type="Label" parent="Leaderboard/Small"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 1
+label_settings = SubResource("note")
+vertical_alignment = 1
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="Standings" type="Control" parent="Leaderboard"]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="RankHead" type="Label" parent="Leaderboard/Standings"]
 layout_mode = 0
 offset_left = 135.0
 offset_top = 214.0
@@ -192,7 +227,7 @@ text = "Rank"
 label_settings = SubResource("head")
 vertical_alignment = 1
 
-[node name="NameHead" type="Label" parent="Leaderboard"]
+[node name="NameHead" type="Label" parent="Leaderboard/Standings"]
 layout_mode = 0
 offset_left = 345.0
 offset_top = 214.0
@@ -202,7 +237,7 @@ text = "Name"
 label_settings = SubResource("head")
 vertical_alignment = 1
 
-[node name="ScoreHead" type="Label" parent="Leaderboard"]
+[node name="ScoreHead" type="Label" parent="Leaderboard/Standings"]
 layout_mode = 0
 offset_left = 832.0
 offset_top = 214.0
@@ -213,7 +248,7 @@ label_settings = SubResource("head")
 horizontal_alignment = 2
 vertical_alignment = 1
 
-[node name="List" type="ScrollContainer" parent="Leaderboard"]
+[node name="List" type="ScrollContainer" parent="Leaderboard/Standings"]
 layout_mode = 0
 offset_left = 135.0
 offset_top = 285.0
@@ -222,7 +257,84 @@ offset_bottom = 1140.0
 theme = SubResource("list")
 horizontal_scroll_mode = 0
 
-[node name="Entries" type="VBoxContainer" parent="Leaderboard/List"]
+[node name="Entries" type="VBoxContainer" parent="Leaderboard/Standings/List"]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="Empty" type="Control" parent="Leaderboard"]
+visible = false
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+
+[node name="Title" type="Label" parent="Leaderboard/Empty"]
+layout_mode = 0
+offset_left = 135.0
+offset_top = 550.0
+offset_right = 1136.0
+offset_bottom = 631.0
+label_settings = SubResource("ask")
+vertical_alignment = 1
+
+[node name="Hint" type="Label" parent="Leaderboard/Empty"]
+layout_mode = 0
+offset_left = 135.0
+offset_top = 638.0
+offset_right = 1136.0
+offset_bottom = 690.0
+label_settings = SubResource("hint")
+vertical_alignment = 1
+
+[node name="PastRaces" type="Control" parent="Leaderboard"]
+visible = false
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
+script = ExtResource("past")
+row_scene = ExtResource("past_row")
+
+[node name="MonthHead" type="Label" parent="Leaderboard/PastRaces"]
+layout_mode = 0
+offset_left = 135.0
+offset_top = 214.0
+offset_right = 457.0
+offset_bottom = 266.0
+text = "Month"
+label_settings = SubResource("head")
+vertical_alignment = 1
+
+[node name="WinnerHead" type="Label" parent="Leaderboard/PastRaces"]
+layout_mode = 0
+offset_left = 465.0
+offset_top = 214.0
+offset_right = 824.0
+offset_bottom = 266.0
+text = "Winner"
+label_settings = SubResource("head")
+vertical_alignment = 1
+
+[node name="ScoreHead" type="Label" parent="Leaderboard/PastRaces"]
+layout_mode = 0
+offset_left = 832.0
+offset_top = 214.0
+offset_right = 1072.0
+offset_bottom = 266.0
+text = "Score"
+label_settings = SubResource("head")
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="List" type="ScrollContainer" parent="Leaderboard/PastRaces"]
+layout_mode = 0
+offset_left = 112.0
+offset_top = 285.0
+offset_right = 1136.0
+offset_bottom = 1140.0
+theme = SubResource("list")
+follow_focus = true
+horizontal_scroll_mode = 0
+
+[node name="Rows" type="VBoxContainer" parent="Leaderboard/PastRaces/List"]
 layout_mode = 2
 theme_override_constants/separation = 0
 
@@ -278,12 +390,34 @@ theme = SubResource("main_button")
 disabled = true
 text = "Save"
 
-[node name="MainMenu" type="Button" parent="Leaderboard"]
+[node name="StartGame" type="Button" parent="Leaderboard"]
+visible = false
+layout_mode = 0
+offset_left = 135.0
+offset_top = 1098.0
+offset_right = 1136.0
+offset_bottom = 1196.0
+theme = SubResource("main_button")
+text = "Start game"
+
+[node name="Races" type="Button" parent="Leaderboard"]
 layout_mode = 0
 offset_left = 135.0
 offset_top = 1222.0
+offset_right = 622.0
+offset_bottom = 1320.0
+focus_neighbor_right = NodePath("../MainMenu")
+theme = SubResource("quiet_button")
+disabled = true
+text = "Past races"
+
+[node name="MainMenu" type="Button" parent="Leaderboard"]
+layout_mode = 0
+offset_left = 649.0
+offset_top = 1222.0
 offset_right = 1136.0
 offset_bottom = 1320.0
+focus_neighbor_left = NodePath("../Races")
 theme = SubResource("main_button")
 text = "Main menu"
 
@@ -381,9 +515,23 @@ flat = true
 
 [node name="QueryRank" type="HTTPRequest" parent="Leaderboard"]
 
+[node name="Results" type="Node" parent="Leaderboard"]
+script = ExtResource("results")
+
+[node name="Races" type="HTTPRequest" parent="Leaderboard/Results"]
+
+[node name="Players" type="HTTPRequest" parent="Leaderboard/Results"]
+
 [connection signal="text_changed" from="Leaderboard/Form/NameEdit" to="Leaderboard" method="_on_name_edit_text_changed"]
 [connection signal="text_submitted" from="Leaderboard/Form/NameEdit" to="Leaderboard" method="_on_name_edit_text_submitted"]
 [connection signal="pressed" from="Leaderboard/Save" to="Leaderboard" method="_on_save_score_pressed"]
+[connection signal="race_pointed_at" from="Leaderboard/PastRaces" to="Leaderboard" method="_on_race_pointed_at"]
+[connection signal="race_opened" from="Leaderboard/PastRaces" to="Leaderboard" method="_on_race_opened"]
+[connection signal="races_loaded" from="Leaderboard/Results" to="Leaderboard" method="_on_races_loaded"]
+[connection signal="players_loaded" from="Leaderboard/Results" to="Leaderboard" method="_on_players_loaded"]
+[connection signal="players_failed" from="Leaderboard/Results" to="Leaderboard" method="_on_players_failed"]
+[connection signal="pressed" from="Leaderboard/StartGame" to="Leaderboard" method="_on_press_start_game"]
+[connection signal="pressed" from="Leaderboard/Races" to="Leaderboard" method="_on_press_races"]
 [connection signal="pressed" from="Leaderboard/MainMenu" to="Leaderboard" method="_on_press_main_menu"]
 [connection signal="text_submitted" from="Leaderboard/LinkForm/Panel/Field/LinkEdit" to="Leaderboard" method="_on_link_edit_text_submitted"]
 [connection signal="pressed" from="Leaderboard/LinkForm/Panel/Save" to="Leaderboard" method="_on_click_social_media_save"]

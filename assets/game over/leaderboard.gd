@@ -1,17 +1,25 @@
 class_name LeaderboardUI extends Control
 
-signal on_added_new_score
-
 const LIST_ROWS_WITH_FORM: int = 10
 const ROW_HEIGHT: float = 71.0
-const MENU_COLUMN := Vector2(649, 488)
 const BUTTONS_TOP: float = 1163.0
+const PAST_RACES: String = "past-races"
 const LINK_HINT: String = "Players can click it on the list"
 const ERROR_COLOR := Color("ff9a8c")
 
 @onready var race: SpaceRace = get_parent()
-@onready var list: ScrollContainer = $List
-@onready var entries_container = $List/Entries
+@onready var results: RaceResults = $Results
+@onready var title: Label = $Title
+@onready var note: Label = $Small/Note
+@onready var standings: Control = $Standings
+@onready var list: ScrollContainer = $Standings/List
+@onready var entries_container = $Standings/List/Entries
+@onready var past_races: PastRaces = $PastRaces
+@onready var empty: Control = $Empty
+@onready var empty_title: Label = $Empty/Title
+@onready var empty_hint: Label = $Empty/Hint
+@onready var start_game_button: Button = $StartGame
+@onready var races_button: Button = $Races
 
 @onready var submit_score_request: HTTPRequest = $SubmitScore
 @onready var query_rank_request: HTTPRequest = $QueryRank
@@ -28,60 +36,148 @@ const ERROR_COLOR := Color("ff9a8c")
 @onready var hint_color: Color = hint_label.label_settings.font_color
 @onready var social_media_url_input: LineEdit = $LinkForm/Panel/Field/LinkEdit
 @onready var skip_button: Button = $LinkForm/Panel/Skip
+@onready var main_theme: Theme = main_menu_button.theme
+@onready var quiet_theme: Theme = races_button.theme
 @onready var save_button_form_2: Button = $LinkForm/Panel/Save
 var screen_transition: TransitionScreen
 @export var entry_scene: PackedScene = null
 var is_form_enabled: bool = true
 
-var entries_data: Array = []
+var shown: String = RaceResults.CURRENT
+var this_month: String = RaceMonth.current()
+var days_left: int = RaceMonth.days_left()
+var last_opened: String = RaceResults.ALL_TIME
 var ui_entries: Array[LeaderboardEntry] = []
-var base_url: String = "https://api.instatus.com/game"
-
-@export var displayed_entries_count: int = 50
-
-signal on_entries_data_updated
 
 func _ready() -> void:
 	name_edit.editable = false
 	social_media_container.visible = false
-	for i in displayed_entries_count:
+	for i in RaceResults.MOST_PLAYERS:
 		var entry: LeaderboardEntry = entry_scene.instantiate()
+		entry.visible = false
 		entries_container.add_child(entry)
 		ui_entries.append(entry)
-		entry.set_entry_data("N/A", "N/A", 0, i + 1, "")
 	
-	on_entries_data_updated.connect(_on_entries_data_updated)
 	query_rank_request.request_completed.connect(_on_query_rank_request_completed)
 	submit_score_request.request_completed.connect(_on_submit_score_request_completed)
 	query_rank_request.set_tls_options(TLSOptions.client_unsafe())
 	submit_score_request.set_tls_options(TLSOptions.client_unsafe())
 	if race.has_new_score:
 		_show_form()
+	results.load_races()
+	_show_this_month()
+
+func _input(event: InputEvent) -> void:
+	if social_media_container.visible or get_viewport().gui_get_focus_owner() != null:
+		return
+	if event.is_action_pressed("ui_focus_next"):
+		main_menu_button.grab_focus()
+		get_viewport().set_input_as_handled()
 
 func _show_form() -> void:
 	new_score_label.text = str(current_player_score)
 	list.size.y = LIST_ROWS_WITH_FORM * ROW_HEIGHT
 	form.visible = true
 	save_button.visible = true
-	main_menu_button.theme = skip_button.theme
-	main_menu_button.position = Vector2(MENU_COLUMN.x, BUTTONS_TOP)
-	main_menu_button.size.x = MENU_COLUMN.y
-	query_rank_request.request(base_url+"/leaderboard/rank/" + str(current_player_score))
-	name_edit.grab_focus()
+	races_button.visible = false
+	main_menu_button.theme = quiet_theme
+	main_menu_button.position.y = BUTTONS_TOP
+	main_menu_button.focus_neighbor_left = main_menu_button.get_path_to(save_button)
+	query_rank_request.request("%s/leaderboard/rank/%d?race=current" % [RaceResults.ADDRESS, current_player_score])
 	save_button.disabled = true
 
-func set_entries_data(entries: Array) -> void:
-	entries_data = entries
-	on_entries_data_updated.emit()
+func _show_this_month() -> void:
+	shown = RaceResults.CURRENT
+	_write_this_month()
+	_show_race([])
+	results.load_players(shown)
 
-func _update_entries_values() -> void:
-	for i in entries_data.size():
-		var ordinal_suffix = Rank.get_ordinal_suffix(i + 1)
-		ui_entries[i].set_entry_data(str(i + 1) + ordinal_suffix, entries_data[i].name, entries_data[i].score, i + 1, entries_data[i].socialMediaUrl)
+func _write_this_month() -> void:
+	var days := "day" if days_left == 1 else "days"
+	_write_header(RaceMonth.title(this_month), "%d %s left" % [days_left, days], PixelInk.TEAL)
 
-func _on_entries_data_updated() -> void:
-	race.show_leaders(entries_data)
-	_update_entries_values()
+func _write_header(words: String, small: String, color: Color) -> void:
+	title.text = words
+	note.text = small
+	note.self_modulate = color
+
+func _show_race(players: Array) -> void:
+	past_races.visible = false
+	races_button.text = "Past races"
+	list.scroll_vertical = 0
+	_show_players(players)
+
+func _show_players(players: Array) -> void:
+	standings.visible = true
+	empty.visible = false
+	start_game_button.visible = false
+	if not race.has_new_score:
+		main_menu_button.theme = main_theme
+	race.show_leaders(players, shown != RaceResults.CURRENT and shown != RaceResults.ALL_TIME)
+	for i in ui_entries.size():
+		ui_entries[i].visible = i < players.size()
+		if i < players.size():
+			var player: Dictionary = players[i]
+			ui_entries[i].set_entry_data(str(i + 1) + Rank.get_ordinal_suffix(i + 1), player.name, player.score, i + 1, player.socialMediaUrl)
+
+func _show_empty(words: String, hint: String) -> void:
+	standings.visible = false
+	empty.visible = true
+	empty_title.text = words
+	empty_hint.text = hint
+
+func _show_past_races() -> void:
+	shown = PAST_RACES
+	results.stop_loading_players()
+	_write_header("Past races", "", PixelInk.TEAL)
+	standings.visible = false
+	empty.visible = false
+	start_game_button.visible = false
+	main_menu_button.theme = main_theme
+	races_button.text = "This month"
+	past_races.visible = true
+	past_races.point_at(last_opened)
+
+func _on_press_races() -> void:
+	if shown == PAST_RACES:
+		_show_this_month()
+	else:
+		_show_past_races()
+
+func _on_race_pointed_at(pointed: Dictionary) -> void:
+	race.show_leaders(pointed.leaders, pointed.month != RaceResults.ALL_TIME)
+
+func _on_race_opened(opened: Dictionary) -> void:
+	shown = opened.month
+	last_opened = shown
+	if shown == RaceResults.ALL_TIME:
+		_write_header("All time", "", PixelInk.ORANGE)
+	else:
+		_write_header(RaceMonth.title(shown), "Won by " + opened.leaders[0].name, PixelInk.ORANGE)
+	_show_race(opened.leaders)
+	results.load_players(shown)
+
+func _on_races_loaded(races: Dictionary) -> void:
+	this_month = races.month
+	days_left = races.daysLeft
+	past_races.show_races(races.past, races.allTime)
+	races_button.disabled = races.allTime.is_empty()
+	if not races.past.is_empty():
+		last_opened = races.past[0].month
+	if shown == RaceResults.CURRENT:
+		_write_this_month()
+
+func _on_players_loaded(players: Array) -> void:
+	_show_players(players)
+	if not players.is_empty():
+		return
+	_show_empty("Nobody is racing yet", "The first score takes the lead")
+	if not race.has_new_score:
+		start_game_button.visible = true
+		main_menu_button.theme = quiet_theme
+
+func _on_players_failed() -> void:
+	_show_empty("The race didn't load", "Check your connection and open it again")
 
 func _on_query_rank_request_completed(_result: int, _response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	var json = JSON.parse_string(body.get_string_from_utf8())
@@ -101,6 +197,12 @@ func _on_press_main_menu() -> void:
 	,TransitionScreen.TransitionPoint.MIDDLE)
 
 	music.get_node("LateStream").fade_out()
+
+func _on_press_start_game() -> void:
+	Ambience.set_playing_track(false)
+	screen_transition.transition(func():
+		get_tree().change_scene_to_file("res://assets/main scene.tscn")
+	,TransitionScreen.TransitionPoint.MIDDLE)
 
 func _on_save_score_pressed() -> void:
 	_ask_for_link()
@@ -130,7 +232,7 @@ func save_score(score: int, player_name: String, social_media_url: String) -> vo
 	var payload = JSON.stringify({"score": score, "name": player_name, "socialMediaUrl": social_media_url, "runId": Stats.run_id, "repairs": Stats.repairs})
 
 	submit_score_request.request(
-		base_url+"/leaderboard",
+		RaceResults.ADDRESS + "/leaderboard",
 		headers,
 		HTTPClient.METHOD_POST,
 		payload
@@ -152,7 +254,7 @@ func _on_submit_score_request_completed(_result: int, _response_code: int, _head
 		
 	social_media_container.visible = false
 	toggle_form(false)
-	on_added_new_score.emit()
+	results.load_players(RaceResults.CURRENT)
 
 func toggle_form(enabled: bool) -> void:
 	is_form_enabled = enabled

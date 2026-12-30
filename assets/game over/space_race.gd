@@ -31,6 +31,16 @@ const TRAIL_STEP: float = 2.8
 const TRAIL_SPEED: float = 3.0
 const TRAIL_THIN_FROM: float = 17.0
 
+const LANDING := Vector2(-46, 43)
+const WINNER_NAME := Vector2(-87, 40)
+const FLAG := Vector2(-67, 30)
+const FLAG_POLE: float = 22.0
+const GROUND: float = 53.0
+const GROUND_LINE := Vector2(-54, 17)
+const GROUND_DOTS: Array[float] = [-71.0, -62.0, -57.0, -35.0, -30.0]
+const GROUND_COLOR := Color("394c62")
+const GROUND_DOT_COLOR := Color("626d83")
+
 const ASTRONAUT := preload("res://assets/astronaut/sprites/halting.png")
 const ASTRONAUT_PART := Rect2(0, 0, 118, 91)
 const ASTRONAUT_ZOOM: float = 0.5
@@ -41,6 +51,7 @@ const YOUR_ANGLE: float = 124.0
 @onready var leaderboard: Control = $Leaderboard
 
 var leaders: Array[String] = []
+var is_finished: bool = false
 var your_place: String = ""
 var clock: float = 0.0
 var paths: Texture2D
@@ -63,7 +74,8 @@ func _process(delta: float) -> void:
 	_fit_screen()
 	queue_redraw()
 
-func show_leaders(entries: Array) -> void:
+func show_leaders(entries: Array, finished: bool) -> void:
+	is_finished = finished
 	leaders.assign(entries.slice(0, PATHS.size()).map(func(entry): return str(entry.name).left(LONGEST_NAME)))
 
 func _fit_screen() -> void:
@@ -86,7 +98,10 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	var ink := PixelInk.new(self, unit)
 	for i in leaders.size():
-		_draw_rocket(ink, i)
+		if is_finished and i == 0:
+			_draw_winner(ink)
+		else:
+			_draw_rocket(ink, i)
 	if has_new_score:
 		_draw_you(ink)
 
@@ -102,20 +117,16 @@ func _place_on(path: float, degrees: float) -> Vector2:
 
 func _angle_of(index: int) -> float:
 	var edge := clampf((view.x - ROCKET_EDGE - moon.x) / PATHS[index], -1.0, 1.0)
-	return maxf(ROCKET_ANGLES[index], rad_to_deg(acos(edge))) + sin(clock * 0.5 + index * 2.0) * SWAY
+	var sway := 0.0 if is_finished else sin(clock * 0.5 + index * 2.0) * SWAY
+	return maxf(ROCKET_ANGLES[index], rad_to_deg(acos(edge))) + sway
 
 func _draw_rocket(ink: PixelInk, index: int) -> void:
 	var angle := _angle_of(index)
 	var color := ROCKET_COLORS[index]
-	var behind := 5.0 + fposmod(clock * TRAIL_SPEED, TRAIL_STEP)
-	while behind < TRAIL_LENGTH:
-		var size := 2.0 if behind < TRAIL_THIN_FROM else 1.0
-		ink.block(_place_on(PATHS[index], angle - behind), Vector2(size, size), color)
-		behind += TRAIL_STEP
+	if not is_finished:
+		_draw_trail(ink, index, angle)
 	var at := _place_on(PATHS[index], angle)
-	draw_set_transform(at * unit, ROCKET_TURNS[index], Vector2.ONE * unit * ROCKET_ZOOM)
-	draw_texture_rect_region(ROCKETS, Rect2(-ROCKET_SIZE / 2.0, ROCKET_SIZE), Rect2(Vector2(index * ROCKET_SIZE.x, 0), ROCKET_SIZE))
-	draw_set_transform(Vector2.ZERO)
+	_stamp_rocket(index, at)
 	var place := str(index + 1) + Rank.get_ordinal_suffix(index + 1)
 	if index == 0:
 		_write_before(ink, place, leaders[index], at + Vector2(-18, -3), color)
@@ -123,6 +134,31 @@ func _draw_rocket(ink: PixelInk, index: int) -> void:
 	ink.block(at + Vector2(0, 16), Vector2(ink.width(leaders[index], 1.0) + 4.0, 22), Color.BLACK)
 	ink.words(place, at + Vector2(2, 24), color, 1.0)
 	ink.words(leaders[index], at + Vector2(2, 35), PixelInk.ICE, 1.0)
+
+func _draw_trail(ink: PixelInk, index: int, angle: float) -> void:
+	var behind := 5.0 + fposmod(clock * TRAIL_SPEED, TRAIL_STEP)
+	while behind < TRAIL_LENGTH:
+		var size := 2.0 if behind < TRAIL_THIN_FROM else 1.0
+		ink.block(_place_on(PATHS[index], angle - behind), Vector2(size, size), ROCKET_COLORS[index])
+		behind += TRAIL_STEP
+
+func _stamp_rocket(index: int, at: Vector2) -> void:
+	draw_set_transform(at * unit, ROCKET_TURNS[index], Vector2.ONE * unit * ROCKET_ZOOM)
+	draw_texture_rect_region(ROCKETS, Rect2(-ROCKET_SIZE / 2.0, ROCKET_SIZE), Rect2(Vector2(index * ROCKET_SIZE.x, 0), ROCKET_SIZE))
+	draw_set_transform(Vector2.ZERO)
+
+func _draw_winner(ink: PixelInk) -> void:
+	var gold := ROCKET_COLORS[0]
+	var flag := moon + FLAG
+	ink.block(flag, Vector2(1, FLAG_POLE), ROCKET_COLORS[1])
+	ink.block(flag + Vector2(1, 0), Vector2(11, 7), gold)
+	for y in [0, 5]:
+		ink.block(flag + Vector2(12, y), Vector2(2, 2), gold)
+	ink.block(moon + Vector2(GROUND_LINE.x, GROUND), Vector2(GROUND_LINE.y, 1), GROUND_COLOR)
+	for x in GROUND_DOTS:
+		ink.block(moon + Vector2(x, GROUND), Vector2(2, 1), GROUND_DOT_COLOR)
+	_stamp_rocket(0, moon + LANDING)
+	_write_before(ink, "1st", leaders[0], moon + WINNER_NAME, gold)
 
 func _draw_you(ink: PixelInk) -> void:
 	var at := _place_on(YOUR_PATH, YOUR_ANGLE + sin(clock * 0.4) * SWAY)
