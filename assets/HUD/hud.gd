@@ -25,6 +25,7 @@ var issues: Issues:
 @onready var signs: Signs = $Signs
 @onready var vhs: TextureRect = $VHS
 @onready var key_badge: KeyBadge = $KeyBadge
+@onready var pause_board: PauseBoard = $PauseBoard
 @onready var vhs_effect: AnimationPlayer = $VHS/NoiseAnimation
 @onready var speech_bubble_sound: AudioStreamPlayer = $E_N_Stat
 
@@ -186,7 +187,7 @@ func _ready():
 	game_manager.on_open_issue.connect(func(issue: Issue) -> void:
 		var keys: Array[StringName] = [&"q"]
 		keys.append_array(issue.keys)
-		keys.append(&"sound")
+		keys.append_array([&"esc", &"sound"])
 		key_badge.show_keys(keys)
 	)
 
@@ -231,11 +232,13 @@ func _on_healing_particles_finished() -> void:
 		healing_particles_small.emitting = true
 		
 func _show_ship_keys() -> void:
-	key_badge.show_keys([&"e", &"wasd", &"mouse", &"sound"])
+	key_badge.show_keys([&"e", &"wasd", &"mouse", &"esc", &"sound"])
 
 func _on_key_tapped(key: StringName) -> void:
 	if key == &"sound":
 		_toggle_mute()
+	elif key == &"esc":
+		pause_board.stop()
 	elif game_manager.opened_issue != null:
 		game_manager.opened_issue.toggle_leaving()
 

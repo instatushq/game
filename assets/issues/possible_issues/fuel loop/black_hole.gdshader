@@ -1,6 +1,7 @@
 shader_type canvas_item;
 
 // The black hole over its painted sky. Every ring of the disc turns on its own, the inner ones faster.
+// Crystals it has eaten turn the disc to molten gold from the inside out.
 
 const vec2 MIDDLE = vec2(430.0, 149.0);
 const float HOLE = 56.0;
@@ -16,6 +17,7 @@ uniform float turned = 0.0;
 uniform float sway = 0.0;
 uniform float size = 1.0;
 uniform float warmth = 0.0;
+uniform float fed = 0.0;
 
 float random(vec2 at) {
 	return fract(sin(dot(at, vec2(12.9898, 78.233))) * 43758.5453);
@@ -30,20 +32,7 @@ vec2 rotated(vec2 at, float angle) {
 	return vec2(at.x * cos(angle) + at.y * sin(angle), at.y * cos(angle) - at.x * sin(angle));
 }
 
-vec4 disc(vec2 from_middle) {
-	vec2 at = rotated(from_middle, TILT + sway);
-	at.y /= FLAT;
-	float far = length(at);
-	if (far < DISC_START || far > DISC_END + 16.0) {
-		return vec4(0.0);
-	}
-	float band = floor(far / BAND);
-	float around = atan(at.y, at.x) - turned * sqrt(DISC_START / (band * BAND)) + random(vec2(band, 3.0)) * TAU;
-	float pieces = 7.0 + floor(random(vec2(band, 7.0)) * 6.0);
-	float piece = streaks(band, around, pieces) * 0.65 + streaks(band + 40.0, around, pieces * 3.0) * 0.35;
-	float outward = (far - DISC_START) / (DISC_END - DISC_START);
-	float clump = max(0.0, cos(atan(at.y, at.x) - turned * 0.8 - outward * 3.0)) * 0.12;
-	float heat = 1.0 - outward * 1.02 + (piece - 0.5) * 0.52 + clump + at.x / DISC_END * 0.1 + warmth;
+vec4 fire_light(float heat) {
 	if (heat > 0.96) {
 		return vec4(1.0, 0.816, 0.596, 1.0);
 	}
@@ -60,6 +49,47 @@ vec4 disc(vec2 from_middle) {
 		return vec4(0.318, 0.051, 0.341, 1.0);
 	}
 	return vec4(0.0);
+}
+
+vec4 molten_light(float heat) {
+	if (heat > 0.96) {
+		return vec4(1.0, 0.965, 0.847, 1.0);
+	}
+	if (heat > 0.72) {
+		return vec4(1.0, 0.796, 0.361, 1.0);
+	}
+	if (heat > 0.38) {
+		return vec4(1.0, 0.612, 0.212, 1.0);
+	}
+	if (heat > 0.1) {
+		return vec4(0.91, 0.376, 0.18, 1.0);
+	}
+	if (heat > -0.06) {
+		return vec4(0.659, 0.196, 0.247, 1.0);
+	}
+	return vec4(0.0);
+}
+
+vec4 disc(vec2 from_middle) {
+	vec2 at = rotated(from_middle, TILT + sway);
+	at.y /= FLAT;
+	float far = length(at);
+	if (far < DISC_START || far > DISC_END + 16.0) {
+		return vec4(0.0);
+	}
+	float band = floor(far / BAND);
+	float around = atan(at.y, at.x) - turned * sqrt(DISC_START / (band * BAND)) + random(vec2(band, 3.0)) * TAU;
+	float pieces = 7.0 + floor(random(vec2(band, 7.0)) * 6.0);
+	float piece = streaks(band, around, pieces) * 0.65 + streaks(band + 40.0, around, pieces * 3.0) * 0.35;
+	float outward = (far - DISC_START) / (DISC_END - DISC_START);
+	float clump = max(0.0, cos(atan(at.y, at.x) - turned * 0.8 - outward * 3.0)) * 0.12;
+	float heat = 1.0 - outward * 1.02 + (piece - 0.5) * 0.52 + clump + at.x / DISC_END * 0.1 + warmth;
+	float reach = fed * 1.12 - 0.02 + (piece - 0.5) * 0.16;
+	if (fed > 0.0 && outward < reach) {
+		bool is_edge = fed < 1.0 && outward > reach - 0.07 && heat > 0.1;
+		return molten_light(is_edge ? 1.0 : heat - warmth);
+	}
+	return fire_light(heat);
 }
 
 vec3 ring(float far, float angle) {

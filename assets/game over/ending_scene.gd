@@ -3,6 +3,8 @@ class_name EndingScene
 ## The astronaut keeps the ship up until they no longer can. The sun goes down as they tire.
 ## The game draws them from sheets made for this scene, one cell for each pose or angle.
 
+signal nose_hit
+
 const SHIP := preload("res://assets/game over/ending_ship.png")
 const HOLD := preload("res://assets/game over/ending_hold.png")
 const LYING := preload("res://assets/game over/ending_lying.png")
@@ -144,7 +146,10 @@ func advance(delta: float, wants_lift: bool) -> void:
 	elif wants_lift and clock >= WING_HITS:
 		lifting = 0.0
 	else:
+		var was_up := clock < NOSE_HITS
 		clock += delta
+		if was_up and clock >= NOSE_HITS:
+			nose_hit.emit()
 	has_landed = has_landed or clock >= NOSE_HITS
 	dusk = lerpf(dusk, _dusk_now(), 1.0 - exp(-delta * DUSK_SPEED * 3.0))
 
@@ -152,6 +157,7 @@ func skip() -> void:
 	if clock < NOSE_HITS and lifting < 0.0:
 		clock = NOSE_HITS
 		has_landed = true
+		nose_hit.emit()
 
 ## A still picture of the end, for people who asked for less motion.
 func rest() -> void:
@@ -190,7 +196,7 @@ func paint(ink: PixelInk, bottom: float) -> void:
 	else:
 		_paint_idle(ink, rim)
 
-static func _ease_out(share: float) -> float:
+static func ease_out(share: float) -> float:
 	return 1.0 - pow(1.0 - clampf(share, 0.0, 1.0), 3.0)
 
 ## Two hard jerks down, a brave push back up, a short stop, and then nothing left.
@@ -199,11 +205,11 @@ func _depth_now() -> float:
 		return 2.5 * clock / 1.3 + 0.9 * absf(sin(clock * 8.0))
 	var since := clock - 1.3
 	if since < 0.3:
-		return 2.5 + 7.5 * _ease_out(since / 0.1)
+		return 2.5 + 7.5 * ease_out(since / 0.1)
 	if since < 0.6:
-		return 10.0 + 8.0 * _ease_out((since - 0.3) / 0.1)
+		return 10.0 + 8.0 * ease_out((since - 0.3) / 0.1)
 	if since < 0.92:
-		return 18.0 - 8.0 * _ease_out((since - 0.6) / 0.14)
+		return 18.0 - 8.0 * ease_out((since - 0.6) / 0.14)
 	return 10.0 + 8.0 * pow(clampf((since - 0.92) / 0.08, 0.0, 1.0), 2.0)
 
 func _idle_time() -> float:
@@ -215,21 +221,21 @@ func _push_now() -> float:
 	if clock < WING_HITS or now < 2.7 or now >= 3.87:
 		return 0.0
 	if now < 3.75:
-		return 0.4 * _ease_out((now - 2.7) / 0.1) + 0.6 * _ease_out((now - 2.95) / 0.15)
+		return 0.4 * ease_out((now - 2.7) / 0.1) + 0.6 * ease_out((now - 2.95) / 0.15)
 	return 1.0 - pow((now - 3.75) / 0.12, 2.0)
 
 func _wave_now() -> float:
 	var now := _idle_time()
 	if now < 0.8 or now >= 2.0:
 		return 0.0
-	return _ease_out((now - 0.8) / 0.15) * minf(1.0, (2.0 - now) / 0.12) * (1.0 + 0.22 * sin(clock * 17.0))
+	return ease_out((now - 0.8) / 0.15) * minf(1.0, (2.0 - now) / 0.12) * (1.0 + 0.22 * sin(clock * 17.0))
 
 func _dusk_now() -> float:
 	if lifting >= 0.0:
 		return 0.0
 	if clock < GIVE_OUT:
 		return 0.3 * _depth_now() / DEEPEST
-	return 0.3 + 0.7 * _ease_out((clock - GIVE_OUT) / 1.5) - 0.3 * _push_now()
+	return 0.3 + 0.7 * ease_out((clock - GIVE_OUT) / 1.5) - 0.3 * _push_now()
 
 static func _snapped_angle(angle: float) -> float:
 	return FIRST_ANGLE + roundf((angle - FIRST_ANGLE) / ANGLE_STEP) * ANGLE_STEP
@@ -302,12 +308,12 @@ func _paint_jump(ink: PixelInk) -> void:
 		_paint_astronaut(ink, HOLD_HURT - int(DEEPEST), int(DEEPEST), sun_x)
 		return
 	var share := clampf(since / 0.3, 0.0, 1.0)
-	var x := lerpf(sun_x, _astronaut_x(), _ease_out(share * 0.8) / _ease_out(0.8))
+	var x := lerpf(sun_x, _astronaut_x(), ease_out(share * 0.8) / ease_out(0.8))
 	var y := ground - LYING_TALL - 16.0 * sin(share * PI)
 	if share < 1.0:
 		_paint_lying(ink, DIVE + int(share * DIVE_CELLS), Vector2(x, y))
 		return
-	var look := _ease_out((clock - NOSE_HITS - 0.1) / 0.15) if clock > NOSE_HITS + 0.1 and clock < WING_HITS - 0.06 else 0.0
+	var look := ease_out((clock - NOSE_HITS - 0.1) / 0.15) if clock > NOSE_HITS + 0.1 and clock < WING_HITS - 0.06 else 0.0
 	var step := roundi(look * LOOK_UP_CELLS)
 	var cell := LOOK_UP + step - 1 if step > 0 else LIE_OPEN
 	_paint_lying(ink, cell, Vector2(x, y - PUSH_TALL * LOOK_SHARE * step / LOOK_UP_CELLS))
@@ -340,11 +346,11 @@ func _paint_lift(ink: PixelInk) -> void:
 		_paint_ship(ink, resting, _rest)
 		return
 	var share := clampf((lifting - LIFT_START) / LIFT_TIME, 0.0, 1.0)
-	var up := _ease_out(share)
+	var up := ease_out(share)
 	var spring := 3.5 * sin(clampf((lifting - 0.34) / 0.2, 0.0, 1.0) * PI)
 	var breath := 0.9 * absf(sin(lifting * 8.0)) if share >= 1.0 else 0.0
 	var depth := clampi(roundi(lerpf(DEEPEST, 2.5, up) - spring + breath), 0, int(DEEPEST))
-	var x := lerpf(_astronaut_x(), sun_x, _ease_out(share * 1.1))
+	var x := lerpf(_astronaut_x(), sun_x, ease_out(share * 1.1))
 	var at := _ship_on_hands(x, depth)
 	at.x = lerpf(resting.x, at.x, minf(1.0, share * 2.2))
 	_paint_astronaut(ink, HOLD_HAPPY, depth, x)
@@ -387,6 +393,6 @@ func _paint_dust(ink: PixelInk, x: float, since: float, rim: Color) -> void:
 		for i in 5:
 			var grown := clampf(share * 1.5 - i * 0.08, 0.0, 1.0)
 			var size := floorf((9.0 - 7.0 * share) * (1.0 - i * 0.12) / 2.0) * 2.0
-			var at := Vector2(x + way * (70.0 + 40.0 * _ease_out(grown) - i * 16.0), ground - size - 6.0 * sin(grown * PI) * (1.0 + i * 0.4))
+			var at := Vector2(x + way * (70.0 + 40.0 * ease_out(grown) - i * 16.0), ground - size - 6.0 * sin(grown * PI) * (1.0 + i * 0.4))
 			if grown > 0.0 and size > 0.0:
 				ink.block((at / 2.0).round() * 2.0, Vector2(size, size), rim)

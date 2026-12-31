@@ -61,6 +61,11 @@ func setup() -> void:
 	view_x = 0.0
 	_add_ahead()
 
+## The ship waits on its pad until the first press.
+func on_start() -> void:
+	if not holding:
+		landed_on = pads[0]
+
 func _add_ahead() -> void:
 	while pads[-1].x < ship_at.x + size.x * 1.3:
 		var from := ground[-1]
@@ -291,6 +296,7 @@ func paint() -> void:
 		gem(shown.at, shown.seed)
 	for shown in fires:
 		fire(shown.at, shown.speed.angle(), shown.seed)
+	board_ship(ship_at)
 	_paint_ship()
 	paint_effects()
 	paint_bonus(ship_at)

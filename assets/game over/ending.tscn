@@ -15,8 +15,6 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_ending")
 
-[node name="RankRequest" type="HTTPRequest" parent="Screen"]
-
 [node name="Studio" type="SubViewport" parent="Screen"]
 size = Vector2i(1200, 630)
 render_target_update_mode = 0

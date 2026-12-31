@@ -11,7 +11,7 @@ const BAR: float = 4.0
 const WAY: float = TAU / 8.0
 const SHIELD: float = 66.0
 const FURTHEST: float = 142.0
-const LATE: float = 0.3
+const LATE: float = 0.38
 const RIGHT_ON: float = 0.16
 const TICKS: int = 96
 const DEPTH: float = 9.0
@@ -67,7 +67,7 @@ var energy: float = 0.5
 func setup() -> void:
 	good_round = 2.0
 	effects_volume = -9.0
-	mistake_cost = by_level([3, 3, 4, 4])
+	mistake_cost = by_level([2, 3, 3, 4])
 	game_track.prepare(MUFFLED_SONG)
 	_place()
 
@@ -125,10 +125,10 @@ func _move_space(delta: float) -> void:
 	energy = move_toward(energy, minf(1.0, calm + 0.38 * streak / 20.0), delta * (3.0 if hurt_for > 0.0 else 0.8))
 
 func _approach() -> float:
-	return by_level([2.0, 2.0, 1.9, 1.8])
+	return by_level([2.4, 2.3, 2.1, 2.0])
 
 func _half() -> float:
-	return by_level([0.76, 0.7, 0.64, 0.6])
+	return by_level([0.88, 0.8, 0.73, 0.68])
 
 func _turn_shield(delta: float) -> void:
 	if uses_keys:
@@ -148,7 +148,7 @@ func _is_spinning() -> bool:
 func _add_bar() -> void:
 	if parts.is_empty():
 		parts = [Part.SONG, Part.SIDES, Part.SWEEP, Part.SONG, Part.ECHO]
-		if level > 0:
+		if level > 1:
 			parts.append(Part.SKIPS)
 		parts.shuffle()
 	var notes: Array = []
@@ -174,7 +174,7 @@ func _song_notes() -> Array:
 	var slots := range(8)
 	var first := int(fposmod(next_bar, SONG_BEATS)) * 4
 	slots.sort_custom(func(a, b): return _hit_at(first + a * 2) > _hit_at(first + b * 2))
-	slots = slots.slice(0, by_level([4, 5, 6, 6]))
+	slots = slots.slice(0, by_level([3, 4, 5, 6]))
 	slots.sort()
 	var notes: Array = []
 	var at := way
@@ -223,7 +223,7 @@ func _echo_notes() -> Array:
 ## A red one follows right where the shield just was, so you have to move away.
 func _add_reds(notes: Array) -> void:
 	for note in notes:
-		if randf() > by_level([0.0, 0.1, 0.15, 0.2]):
+		if randf() > by_level([0.0, 0.06, 0.1, 0.15]):
 			continue
 		var lands: float = next_bar + note[0] + 0.5
 		var angle: float = note[1] * WAY
@@ -316,7 +316,7 @@ func paint() -> void:
 	paint_effects()
 	if phase == Phase.READY:
 		_canvas.draw_set_transform(Vector2.ZERO)
-		hint(Vector2(center.x - 67, 296), [[false, "Move to turn"], [true, "Click to start"]])
+		hint(Vector2(center.x - 67, 312), [[false, "Move to turn"]])
 
 func paint_sky() -> void:
 	super()
@@ -429,6 +429,9 @@ func _hand_at() -> Vector2:
 func _paint_pose(cell: int, at: Vector2, flip: bool, tint: Color = Color.WHITE) -> void:
 	var columns := int(ASTRONAUT.get_width() / POSE.x)
 	var place := Vector2(cell % columns, floori(float(cell) / columns)) * POSE
+	issue.hero_place = to_screen(at)
+	if issue.is_hero_flying_in():
+		return
 	_draw_hero(ASTRONAUT, Rect2(POSE_OFFSET, POSE), Rect2(place, POSE), at, 0.0, flip, tint)
 
 func _dance_step() -> int:

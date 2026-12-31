@@ -2,6 +2,8 @@ extends RigidBody2D
 
 class_name MenuAstronaut
 
+const HELLO_REACH: float = 70.0
+
 @export var follow_speed: float = 10.0 
 @export var protective_radius: float = 50.0
 @export var max_velocity: float = 300.0  
@@ -63,6 +65,12 @@ func _physics_process(_delta: float) -> void:
 		astronaut_sprite.position.x = astronaut_local_position.x
 		astronaut_sprite.flip_h = true
 		rotation = direction.angle() + PI
+
+func _input(event: InputEvent) -> void:
+	if stand_away_from_mouse or not event.is_action_pressed("fire_cannon") or get_viewport().gui_get_hovered_control() is BaseButton:
+		return
+	if global_position.distance_to(get_global_mouse_position()) < HELLO_REACH:
+		Music.get_node("AstronautVoice").say(&"hello")
 
 func handle_animation_idle_blink() -> void:
 	astronaut_sprite.play("idle_blink")

@@ -46,6 +46,8 @@ var is_meteor_herd_active: bool = false
 @export var play_music: bool = false
 @onready var music: AudioStreamPlayer = Music
 @onready var game_track: GameTrack = Music.get_node("GameTrack")
+@onready var launch_sound: LaunchSound = Music.get_node("Launch")
+@onready var astronaut_voice: AstronautVoice = Music.get_node("AstronautVoice")
 @onready var game_stats: GameStats = Stats
 @onready var transition_screen: TransitionScreen = %"Transition Screen"
 @onready var difficulty_manager: DifficultyOrganizer = DifficultyManager
@@ -69,6 +71,7 @@ func _ready() -> void:
 	death_timer.wait_time = LAST_LIGHT_TIME
 	ship_health.on_health_change.connect(_on_readings_change)
 	on_death.connect(_on_astronaut_death)
+	internal_ship.on_ship_breakdown.connect(_on_ship_breakdown)
 	death_timer.timeout.connect(func(): 
 		_switch_to_game_over()
 		death_timer.queue_free()
@@ -108,6 +111,11 @@ func _on_open_issue(issue: Issue) -> void:
 	opened_issue = issue
 	issue.is_rushed = has_part(PartChoice.RUSH) and issue.age() <= RUSH_TIME
 	game_track.open(issue.track)
+	launch_sound.count_down(issue)
+	issue.issue_started.connect(game_track.click)
+	issue.issue_segment_failed.connect(astronaut_voice.say.bind(&"hurt"))
+	issue.bonus_won.connect(astronaut_voice.say.bind(&"bonus"))
+	issue.issue_finished.connect(func(well: bool) -> void: astronaut_voice.say(&"win" if well else &"lose"))
 	if issue.hide_vignette:
 		post_processing.toggle_vignette(false)
 
@@ -180,6 +188,12 @@ func _switch_to_game_over() -> void:
 		get_tree().change_scene_to_file("res://assets/game over/ending.tscn")
 	,TransitionScreen.TransitionPoint.MIDDLE)
 
+func _on_ship_breakdown() -> void:
+	if not is_dead_already:
+		astronaut_voice.say(&"worry")
+
 func _on_astronaut_death() -> void:
+	game_stats.ask_for_place()
+	astronaut_voice.say(&"worry")
 	game_track.finish()
 	death_timer.start()

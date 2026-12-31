@@ -100,8 +100,10 @@ func _draw() -> void:
 	if not issue.is_finished:
 		for mark in _notes:
 			_draw_note(mark)
-	if issue.is_waiting:
-		_draw_power_waits()
+	if issue.is_hero_flying_in() and issue.leaving_for <= 0.0:
+		HeroEntrance.draw(self, issue)
+	elif issue.is_waiting:
+		_draw_get_ready(issue)
 	if issue.leaving_for > 0.0:
 		_draw_leaving(issue)
 	if issue.is_finished:
@@ -128,15 +130,26 @@ func _draw_edge(view: Vector2, edge: Vector2, color: Color) -> void:
 	for x in [0.0, view.x - edge.x]:
 		ink.block(Vector2(x, edge.y), Vector2(edge.x, view.y - edge.y * 2.0), color)
 
+## The rows stand next to the big astronaut, or at their own place when there is none.
+func show_how(issue: Issue, at: Vector2, rows: Array, mouse: Texture2D) -> void:
+	issue.show_how(rows, mouse)
+	if not issue.is_hero_flying_in():
+		hint(at, rows, mouse)
+
 ## Moves under the ship when there is no room next to it.
-func hint(at: Vector2, rows: Array, mouse: Texture2D) -> void:
-	var widest: float = rows.map(func(row: Array) -> float: return ink.width(row[1], 2.0)).max() + HINT_WORDS_LEFT
-	if at.x + widest + EDGE > size.x / unit:
+func hint(at: Vector2, rows: Array, mouse: Texture2D, alpha: float = 1.0, can_move: bool = true) -> void:
+	if rows.is_empty():
+		return
+	var widest := hint_width(rows)
+	if can_move and at.x + widest + EDGE > size.x / unit:
 		at = Vector2((size.x / unit - widest) / 2.0, at.y + HINT_DROP)
 	for i in rows.size():
 		var top := (at + Vector2(0, i * 26)).round()
-		draw_texture_rect_region(mouse, Rect2(top * unit, Vector2(14, 20) * unit), Rect2(14 if rows[i][0] else 0, 0, 14, 20))
-		ink.words(rows[i][1], top + Vector2(HINT_WORDS_LEFT, 15), PixelInk.ICE, 2.0, true)
+		draw_texture_rect_region(mouse, Rect2(top * unit, Vector2(14, 20) * unit), Rect2(14 if rows[i][0] else 0, 0, 14, 20), Color(1, 1, 1, alpha))
+		ink.words(rows[i][1], top + Vector2(HINT_WORDS_LEFT, 15), Color(PixelInk.ICE, alpha), 2.0, true)
+
+func hint_width(rows: Array) -> float:
+	return rows.map(func(row: Array) -> float: return ink.width(row[1], 2.0)).max() + HINT_WORDS_LEFT
 
 func _draw_leaving(issue: Issue) -> void:
 	var corner := (Vector2(size.x / unit, SCREEN_HEIGHT) / 2.0 - LEAVING_SIZE / 2.0).round()
@@ -301,14 +314,14 @@ func _draw_note(mark: Dictionary) -> void:
 	else:
 		ink.words_centered(mark.words, place, color, mark.zoom, true)
 
-func _draw_power_waits() -> void:
-	ink.panel(Vector2(62, 262), Vector2(112, 34), PixelInk.BLUE)
+func _draw_get_ready(issue: Issue) -> void:
+	var wide := maxf(112.0, ink.width(issue.how_to, 1.0) + 40.0)
+	ink.panel(Vector2(62, 262), Vector2(wide, 34), PixelInk.BLUE)
 	for i in 5:
 		ink.block(Vector2(61 - i, 275 + i), Vector2(1, 9 - i * 2), PixelInk.BLUE)
-	ink.block(Vector2(72, 272), Vector2(4, 13), PixelInk.LIGHT_TEAL)
-	ink.block(Vector2(79, 272), Vector2(4, 13), PixelInk.LIGHT_TEAL)
-	ink.words("Power waits", Vector2(90, 275), Color.WHITE)
-	ink.words("until you start", Vector2(90, 288), PixelInk.LIGHT_BLUE, 1.0)
+	ink.words_centered(str(ceili(issue.starts_in)), Vector2(76, 288), PixelInk.GOLD, 3.0)
+	ink.words("Get ready", Vector2(90, 275), Color.WHITE)
+	ink.words(issue.how_to, Vector2(90, 288), PixelInk.LIGHT_BLUE, 1.0)
 
 func _draw_result(issue: Issue) -> void:
 	var middle := size.x / unit / 2.0

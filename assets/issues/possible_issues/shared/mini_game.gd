@@ -9,6 +9,8 @@ const LIGHT_TEAL := Color("a9f5dc")
 const FLAME := [Color("ffe2a0"), Color("ffb547"), Color("ff4d4f")]
 const ICE := [Color("f7f8f8"), Color("36b5f5"), Color("a9f5dc")]
 
+## The astronaut climbs into a ship that is smaller than they are.
+const INSIDE_ZOOM: float = 0.35
 const HURT_TINT := Color(1, 0.3, 0.31, 0.18)
 
 const HERO := {
@@ -134,6 +136,7 @@ func _ready() -> void:
 
 	level = issue.level()
 	issue.issue_opened.connect(_open)
+	issue.issue_started.connect(_start)
 	issue.issue_closed.connect(_close)
 	countdown.issue_countdown_finished.connect(_finish)
 	set_process(false)
@@ -144,7 +147,7 @@ func _open() -> void:
 	_fit_screen()
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	phase = Phase.READY
-	issue.is_waiting = true
+	issue.wait_to_start()
 	countdown.countdown.visible = true
 	countdown.countdown.text = "%02d:%02d" % [int(duration / 60), int(duration) % 60]
 	setup()
@@ -152,7 +155,6 @@ func _open() -> void:
 
 func _close() -> void:
 	phase = Phase.CLOSED
-	issue.is_waiting = false
 	countdown.timer.stop()
 	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	set_process(false)
@@ -219,11 +221,18 @@ func advance(delta: float) -> void:
 	play(delta)
 
 func begin() -> void:
+	issue.start()
+
+func _start() -> void:
 	if phase != Phase.READY:
 		return
 	phase = Phase.PLAYING
-	issue.is_waiting = false
 	countdown.start_game_countdown(duration)
+	if issue.hero_place.is_finite() and not Calm.is_on:
+		var landed := issue.hero_place + Vector2(view_x, 0)
+		ring(landed, 46, LIGHT_TEAL)
+		sparks(landed, 12, ICE, 40)
+	on_start()
 
 func press() -> void:
 	holding = true
@@ -248,6 +257,7 @@ func bonus(power: int, title: String, at: Vector2) -> void:
 	bonus_for = 1.1
 	reward(power, at)
 	sound("upgrade", 1.4, -6.0)
+	issue.bonus_won.emit()
 	var place := to_screen(at) + Vector2(108, -34)
 	if place.x > size.x - 90:
 		place.x = to_screen(at).x - 108
@@ -292,6 +302,7 @@ func nudge() -> Vector2:
 	return Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake * 14.0
 
 func setup() -> void: pass
+func on_start() -> void: pass
 func idle(_delta: float) -> void: pass
 func play(_delta: float) -> void: pass
 func on_press() -> void: pass
@@ -377,6 +388,9 @@ func glow(at: Vector2, radius: int, color: Color, strength: float) -> void:
 	_canvas.draw_texture(GLOWS[radius], (to_screen(at) - Vector2(radius, radius)).round(), Color(color, strength))
 
 func hero(pose: String, frame: int, at: Vector2, turn: float = 0.0, flip: bool = false, alpha: float = 1.0) -> void:
+	issue.hero_place = to_screen(at)
+	if issue.is_hero_flying_in():
+		return
 	_hero_cell(HERO[pose], frame, at, turn, flip, Color(1, 1, 1, alpha))
 	if hurt_for > 0.0:
 		_hero_cell(HERO_FLAT[pose], frame, at, turn, flip, HURT_TINT)
@@ -386,6 +400,9 @@ func hero_shadow(pose: String, frame: int, at: Vector2, turn: float, flip: bool,
 
 ## A move that keeps going, such as swinging or walking.
 func hero_move(move: String, at: Vector2, turn: float = 0.0, flip: bool = false, alpha: float = 1.0) -> void:
+	issue.hero_place = to_screen(at)
+	if issue.is_hero_flying_in():
+		return
 	_move_cell(MOVES, move, at, turn, flip, Color(1, 1, 1, alpha))
 	if hurt_for > 0.0:
 		_move_cell(MOVES_FLAT, move, at, turn, flip, HURT_TINT)
@@ -426,7 +443,14 @@ func dashed_circle(at: Vector2, radius: float, color: Color = Color(LIGHT_TEAL, 
 		var start := i * TAU / 24.0 + clock
 		_canvas.draw_arc(to_screen(at), radius, start, start + TAU / 44.0, 5, color, 1.0)
 
+func board_ship(at: Vector2) -> void:
+	issue.hero_place = to_screen(at)
+	issue.hero_zoom = INSIDE_ZOOM
+
 func hint(at: Vector2, rows: Array) -> void:
+	issue.show_how(rows, MOUSE)
+	if issue.is_hero_flying_in():
+		return
 	var start := to_screen(at).round()
 	if start.x + HINT_WIDTH > size.x:
 		start = Vector2(roundf((size.x - HINT_WIDTH) / 2.0) + 16, start.y + 84)

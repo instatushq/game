@@ -569,7 +569,7 @@ func _draw_lights() -> void:
 		_light_ship()
 	for shot in _far_to_near(shots):
 		_light_shot(shot)
-	if phase == Phase.READY:
+	if phase == Phase.READY and not issue.is_hero_flying_in():
 		_shade_hint()
 	RenderingServer.canvas_item_add_triangle_array(_lights.get_canvas_item(), _light_corners, _light_points, _light_colors)
 
@@ -713,7 +713,11 @@ func _paint_words() -> void:
 		words(str(chain), hole + Vector2(0, 7), GOLD if chain >= FIVE_GUNS else Color.WHITE, true, 3 if chain >= THREE_GUNS else 2)
 	if message_for > 0.0 and phase == Phase.PLAYING:
 		words(message, _message_place(), Color(message_color, minf(1.0, message_for * 3.0)), true, 2 if is_warning else 3)
-	if phase == Phase.READY:
+	if phase != Phase.READY:
+		return
+	board_ship(_place(ship_lane, SHIP_DEPTH))
+	issue.show_how([[false, "Fly around"]], MOUSE)
+	if not issue.is_hero_flying_in():
 		_paint_hint()
 
 ## The warning about red barrels stays by the ship, where the player is looking.
@@ -727,8 +731,8 @@ func _hint_place() -> Vector2:
 	return Vector2(maxf(8.0, _middle().x - 214.0), _middle().y - 24.0).round()
 
 func _shade_hint() -> void:
-	var outside := Rect2(_hint_place() - Vector2(22, 14), Vector2(210, 78))
-	var inside := outside.grow_individual(-40, -24, -40, -24)
+	var outside := Rect2(_hint_place() - Vector2(22, 14), Vector2(210, 48))
+	var inside := outside.grow_individual(-40, -16, -40, -16)
 	var first := _light_points.size()
 	for box in [outside, inside]:
 		for corner in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
@@ -749,5 +753,3 @@ func _paint_hint() -> void:
 		_canvas.draw_texture_rect_region(KEYS, Rect2(start + Vector2(22, 0), Vector2(48, 19)), Rect2(21, 6, 48, 19))
 		text_x = 80
 	words("Fly around", start + Vector2(text_x, 16), Color.WHITE)
-	_canvas.draw_texture_rect_region(MOUSE, Rect2(start + Vector2(0, 30), Vector2(14, 20)), Rect2(14, 0, 14, 20))
-	words("or Space to start", start + Vector2(22, 46), Color.WHITE)
