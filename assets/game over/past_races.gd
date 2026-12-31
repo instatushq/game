@@ -9,7 +9,13 @@ signal race_opened(race: Dictionary)
 
 @onready var rows: VBoxContainer = $List/Rows
 
+var is_empty: bool:
+	get: return rows.get_child_count() == 0
+
 func show_races(past: Array, all_time: Array) -> void:
+	for row in rows.get_children():
+		rows.remove_child(row)
+		row.queue_free()
 	if not all_time.is_empty():
 		_add_row({"month": RaceResults.ALL_TIME, "leaders": all_time}, "All time")
 	for race in past:

@@ -528,6 +528,7 @@ script = ExtResource("results")
 [connection signal="race_pointed_at" from="Leaderboard/PastRaces" to="Leaderboard" method="_on_race_pointed_at"]
 [connection signal="race_opened" from="Leaderboard/PastRaces" to="Leaderboard" method="_on_race_opened"]
 [connection signal="races_loaded" from="Leaderboard/Results" to="Leaderboard" method="_on_races_loaded"]
+[connection signal="races_failed" from="Leaderboard/Results" to="Leaderboard" method="_on_races_failed"]
 [connection signal="players_loaded" from="Leaderboard/Results" to="Leaderboard" method="_on_players_loaded"]
 [connection signal="players_failed" from="Leaderboard/Results" to="Leaderboard" method="_on_players_failed"]
 [connection signal="pressed" from="Leaderboard/StartGame" to="Leaderboard" method="_on_press_start_game"]
