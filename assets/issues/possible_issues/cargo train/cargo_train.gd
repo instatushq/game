@@ -192,7 +192,7 @@ func paint() -> void:
 	if train > 0 and phase == Phase.PLAYING:
 		words(str(train), hero_at + Vector2(30, -26), LIGHT_TEAL)
 	if phase == Phase.READY:
-		low_hint([[false, "Fly to barrels"], [false, "Tow to the gate"]])
+		low_hint([[false, "Move to fly"], [false, "Touch to grab"]])
 
 func _paint_gate() -> void:
 	var at := _gate()

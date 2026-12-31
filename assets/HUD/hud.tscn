@@ -1,5 +1,6 @@
-[gd_scene load_steps=118 format=3 uid="uid://cqcmv5b3uo3sc"]
+[gd_scene load_steps=119 format=3 uid="uid://cqcmv5b3uo3sc"]
 
+[ext_resource type="Script" path="res://assets/HUD/pause_board.gd" id="pause_board"]
 [ext_resource type="Script" path="res://assets/HUD/key_badge.gd" id="key_badge"]
 [ext_resource type="Script" path="res://assets/HUD/signs.gd" id="signs_script"]
 [ext_resource type="Script" uid="uid://dk8cgmg1qnahw" path="res://assets/HUD/hud.gd" id="1_lbn2g"]
@@ -1255,6 +1256,16 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("part_choice")
+
+[node name="PauseBoard" type="Control" parent="."]
+process_mode = 3
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("pause_board")
 
 [node name="VHS" type="TextureRect" parent="."]
 material = SubResource("ShaderMaterial_13aas")

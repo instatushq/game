@@ -91,6 +91,9 @@ func _choose_kind() -> void:
 	animated_sprite.material.set_shader_parameter("is_gold", kind == Kind.GOLD)
 	animated_sprite.visible = kind != Kind.ASTRONAUT
 
+func hole_edge() -> Vector2:
+	return animated_sprite.position + HOLE_FRONT * animated_sprite.scale
+
 func is_out() -> bool:
 	return current_state != MoleState.DOWN
 
@@ -112,7 +115,7 @@ func _on_pressed() -> void:
 			mole_hit.emit(self)
 			current_state = MoleState.DOWN
 			_start_random_timer()
-			await get_tree().create_timer(SpriteCursor.HIT_TIME).timeout
+			await get_tree().create_timer(SpriteCursor.HIT_TIME, false).timeout
 			_move_astronaut(false)
 			animated_sprite.play("down")
 			animated_sprite.frame = animated_sprite.sprite_frames.get_frame_count("down") - 1
@@ -156,7 +159,7 @@ func _set_state(new_state: MoleState) -> void:
 		MoleState.DOWN:
 			animated_sprite.play("down")
 			_move_astronaut(false)
-			await get_tree().create_timer(0.15).timeout
+			await get_tree().create_timer(0.15, false).timeout
 			if is_game_started: going_down_sound.play()
 			mouse_filter = Control.MOUSE_FILTER_IGNORE
 		MoleState.UP:

@@ -16,7 +16,9 @@ const MEALS: Array[int] = [5, 10, 16]
 const HOLE_SIZES: Array[float] = [0.66, 0.84, 1.02, 1.2]
 const HOLE_HEATS: Array[float] = [-0.16, -0.04, 0.08, 0.24]
 const HOLE_IN_PICTURE := Vector2(430, 149)
-const METER_RADIUS: float = 88.0
+## Keeps gold crystals and burning meteors clear in front of the golden disc.
+const DARK_EDGE := Color("3a0f3f")
+const COLOR_PACE: float = 1.2
 const GOLD_WORTH: int = 3
 const GROWTH_POWER: Array[int] = [3, 4, 6]
 const FLIGHT_TIME: float = 0.6
@@ -36,6 +38,7 @@ const MAX_WHIRLS: int = 3
 const WHIRL_LIMIT: float = 120.0
 const FULL_WHIRL: int = 5
 const FIRE_CURVE: float = 0.22
+const TEACHING_TIME: float = 7.0
 const DEMO_TIME: float = 3.4
 const DEMO_DRAWING: float = 2.4
 
@@ -53,6 +56,7 @@ var eaten: int = 0
 var flying: Array[Dictionary] = []
 var hole_size: float = HOLE_SIZES[0]
 var hole_heat: float = HOLE_HEATS[0]
+var fed: float = 0.0
 var gulp: float = 0.0
 var wave: float = INF
 var has_looped: bool = false
@@ -66,7 +70,6 @@ var start_at: Vector2
 var hint_at: Vector2
 var hint_radius: float = 84.0
 var crystals: int = 0
-var pointer_was: Vector2 = Vector2.INF
 var disc_turned: float = 0.0
 
 var _sky := Node2D.new()
@@ -125,19 +128,23 @@ func _turn_sky(delta: float) -> void:
 	gulp = move_toward(gulp, 0.0, delta * 3.0)
 	hole_size = lerpf(hole_size, HOLE_SIZES[stage], 1.0 - exp(-4.0 * delta))
 	hole_heat = lerpf(hole_heat, HOLE_HEATS[stage], 1.0 - exp(-4.0 * delta))
+	fed = move_toward(fed, _share_eaten(), delta * COLOR_PACE)
+	_black_hole.set_shader_parameter("fed", fed)
 	_black_hole.set_shader_parameter("size", hole_size * (1.0 + 0.07 * gulp))
 	_black_hole.set_shader_parameter("warmth", hole_heat + 0.12 * gulp)
 	_sky.queue_redraw()
 	for streak in streaks:
 		streak.angle += _turning(streak.far * size.length() / 2.0) * surge * delta
 
+## A full hole keeps its golden disc for the rest of the game.
+func _share_eaten() -> float:
+	if stage >= MEALS.size():
+		return 1.0
+	return minf(1.0, float(eaten) / MEALS[stage])
+
 func idle(delta: float) -> void:
 	_turn_sky(delta)
 	hero_at.y = start_at.y + roundf(sin(clock * 2.5) * 2.0)
-	if clock < 0.8:
-		pointer_was = pointer
-	elif pointer.distance_to(pointer_was) > 14.0:
-		begin()
 
 func advance(delta: float) -> void:
 	super(delta)
@@ -513,6 +520,10 @@ func _paint_whirl(whirl: Dictionary) -> void:
 			var tint := Color.WHITE if back == 0 else Color(1, 1, 1, 0.1 * (3 - back))
 			sprite(_gem_picture(gem), Rect2(0, 0, 64, 64), at, gem.turn - back * 0.2, tint, zoom)
 
+func _paint_gem_edge(gem: Dictionary) -> void:
+	for way in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		sprite(GOLD_GEM, Rect2(0, 0, 64, 64), gem.at + way * 2.0, gem.turn, DARK_EDGE)
+
 func _gem_picture(gem: Dictionary) -> Texture2D:
 	return GOLD_GEM if gem.gold else GEMS[gem.kind]
 
@@ -525,17 +536,6 @@ func _paint_flying() -> void:
 			var at: Vector2 = crystal.from + way * there + way.orthogonal().normalized() * sin(there * PI) * crystal.bend
 			sprite(_gem_picture(crystal), Rect2(0, 0, 64, 64), at, part * 7.0, Color(1, 1, 1, 1.0 if back == 0 else 0.12 * (4 - back)), lerpf(0.75, 0.2, there))
 
-## One mark around the hole for every crystal it still wants.
-func _paint_meter() -> void:
-	if stage >= MEALS.size():
-		return
-	var radius := roundf(METER_RADIUS * hole_size)
-	var each := TAU / MEALS[stage]
-	for i in MEALS[stage]:
-		var is_lit := i < eaten
-		var start := -PI / 2.0 + i * each + 0.07
-		_canvas.draw_arc(_hole_at(), radius, start, start + each - 0.14, 10, TEAL if is_lit else Color("8a4fd0", 0.55), 4.0 if is_lit else 3.0)
-
 func _paint_wave() -> void:
 	if wave > size.x * 1.2:
 		return
@@ -544,7 +544,6 @@ func _paint_wave() -> void:
 	_canvas.draw_arc(_hole_at(), wave * 0.9, 0, TAU, 72, Color(Color("ff8a4f"), left * 0.6), 2.0)
 
 func paint() -> void:
-	_paint_meter()
 	_paint_wave()
 	for whirl in whirls:
 		_paint_whirl(whirl)
@@ -554,17 +553,27 @@ func paint() -> void:
 		rock(shown.kind, shown.at, shown.turn)
 	for gem in gems:
 		glow(gem.at, 46 if gem.gold else 24, Color("ffb547") if gem.gold else Color("25e9b4"), 0.45)
+		if gem.gold:
+			_paint_gem_edge(gem)
 		sprite(_gem_picture(gem), Rect2(0, 0, 64, 64), gem.at, gem.turn)
 	_paint_flying()
 	for shown in fires:
+		glow(shown.at, 46, DARK_EDGE, 0.95)
 		fire(shown.at, shown.speed.angle(), shown.seed)
-	if phase == Phase.READY:
+	issue.show_how([[false, "Move to fly"]], MOUSE)
+	if _is_teaching():
 		_paint_demo()
 	_paint_line()
 	_paint_hero()
 	paint_effects()
-	if phase == Phase.READY or (phase == Phase.PLAYING and not has_looped and played < 7.0):
+	if _is_teaching():
 		_paint_hint()
+
+## Shown once the big astronaut of the countdown is out of the way.
+func _is_teaching() -> bool:
+	if issue.is_hero_flying_in():
+		return false
+	return phase == Phase.READY or (phase == Phase.PLAYING and not has_looped and played < TEACHING_TIME)
 
 func _paint_hint() -> void:
 	var lines := ["Fly in a circle around crystals"]
@@ -593,7 +602,7 @@ func _paint_demo() -> void:
 	_canvas.draw_texture_rect_region(MOUSE, Rect2((_demo_place(part) + Vector2(38, 8)).round(), Vector2(14, 20)), Rect2(0, 0, 14, 20), Color(1, 1, 1, alpha))
 
 func _draw_demo_sign(signs: Signs) -> void:
-	if phase != Phase.READY:
+	if not _is_teaching():
 		return
 	var left := roundf(size.x / 2.0) - 26.0
 	signs.ink.panel(Vector2(left, 44), Vector2(52, 18), TEAL)

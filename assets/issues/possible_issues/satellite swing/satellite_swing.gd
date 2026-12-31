@@ -76,6 +76,13 @@ func advance(delta: float) -> void:
 	super(delta)
 	_move_ropes(delta)
 
+## Without a press, the first rope swings them on by itself.
+func on_start() -> void:
+	if holding:
+		return
+	on_press()
+	hanging_after_fall = true
+
 func on_press() -> void:
 	if hanging_after_fall:
 		hanging_after_fall = false
@@ -368,7 +375,7 @@ func paint() -> void:
 	_paint_hero(done)
 	paint_effects()
 	if phase == Phase.READY:
-		hint(hero_at + Vector2(60, -20), [[true, "Hold to hook on"], [false, "Let go to fly"]])
+		hint(hero_at + Vector2(60, -20), [[true, "Hold to hook"], [false, "Let go to fly"]])
 
 func _paint_way_on() -> void:
 	var strength := minf(1.0, caught_for * 2.0)

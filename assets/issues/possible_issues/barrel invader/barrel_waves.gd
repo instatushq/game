@@ -1,4 +1,4 @@
-## Runs the round: rows, rings and a dive, then the big barrel. Measured in the barrels' own pixels from the middle of the screen.
+## Runs the round: rings, rows and a dive, then the big barrel. Measured in the barrels' own pixels from the middle of the screen.
 class_name BarrelWaves extends Node2D
 
 const PICTURES := {
@@ -51,7 +51,7 @@ const CRACK := Color("070918")
 
 var barrels: Array[Barrel] = []
 var formation: Formation
-var next_formations: Array = [RowsFormation, RingFormation, DiveFormation]
+var next_formations: Array = [RingFormation, RowsFormation, DiveFormation]
 var is_running: bool = false
 var rest: float = 0.0
 var level: int = 0
@@ -254,11 +254,11 @@ func _on_big_barrel_broke() -> void:
 		effects.explosion(big_barrel.position + place, 2)
 		game.shake(0.7)
 		_sound("blast", 0.9, -5.0)
-		await get_tree().create_timer(BREAK_WAIT).timeout
+		await get_tree().create_timer(BREAK_WAIT, false).timeout
 	big_barrel.visible = false
 	effects.pieces(big_barrel.position, 110, BarrelEffects.BLUE + BarrelEffects.GOLD, 210.0)
 	game.shake(1.0)
-	await get_tree().create_timer(ENDING_REST).timeout
+	await get_tree().create_timer(ENDING_REST, false).timeout
 	game.finish_game()
 
 func _clear_barrels() -> void:

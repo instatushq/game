@@ -15,10 +15,10 @@ static func days_left() -> int:
 	return ceili(seconds / DAY)
 
 static func title(month: String) -> String:
-	return "%s %s" % [_name_of(month), month.left(4)]
+	return "%s %s" % [name_of(month), month.left(4)]
 
 static func short_title(month: String) -> String:
-	return "%s %s" % [_name_of(month).left(3), month.left(4)]
+	return "%s %s" % [name_of(month).left(3), month.left(4)]
 
-static func _name_of(month: String) -> String:
+static func name_of(month: String) -> String:
 	return NAMES[int(month.right(2)) - 1]

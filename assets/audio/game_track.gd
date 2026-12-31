@@ -30,6 +30,12 @@ var dip: float = 1.0:
 		_follow_muffled()
 		_mix(_amount)
 
+## Turns every song down while the countdown voice speaks.
+var hush: float = 1.0:
+	set(value):
+		hush = value
+		_mix(_amount)
+
 @onready var ship_music: AudioStreamPlayer = get_parent()
 @onready var chord: AudioStreamPlayer = $"../Chord"
 @onready var switch_sound: AudioStreamPlayer = $"../Switch"
@@ -51,9 +57,12 @@ func prepare(track: String) -> void:
 
 ## The menu's click covers the change from the ship's song to the mini game's own.
 func open(track: String) -> void:
-	switch_sound.play(SWITCH_OFFSET)
+	click()
 	if not track.is_empty():
 		start(track)
+
+func click() -> void:
+	switch_sound.play(SWITCH_OFFSET)
 
 func start(track: String) -> void:
 	set_process(false)
@@ -145,6 +154,6 @@ func _fade_to(amount: float, seconds: float = FADE_TIME) -> void:
 
 func _mix(amount: float) -> void:
 	_amount = amount
-	volume_db = linear_to_db(maxf(sin(amount * PI / 2.0) * dip, SILENT))
-	muffled.volume_db = linear_to_db(maxf(sin(amount * PI / 2.0) * sqrt(1.0 - dip * dip), SILENT))
-	ship_music.volume_db = linear_to_db(maxf(cos(amount * PI / 2.0), SILENT))
+	volume_db = linear_to_db(maxf(sin(amount * PI / 2.0) * dip * hush, SILENT))
+	muffled.volume_db = linear_to_db(maxf(sin(amount * PI / 2.0) * sqrt(1.0 - dip * dip) * hush, SILENT))
+	ship_music.volume_db = linear_to_db(maxf(cos(amount * PI / 2.0) * hush, SILENT))

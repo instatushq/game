@@ -1,6 +1,6 @@
 class_name KeyBadge extends HBoxContainer
 
-## The keys you can use right now. Q and the sound can also be tapped.
+## The keys you can use right now. Q, Esc and the sound can also be tapped.
 
 signal tapped(key: StringName)
 
@@ -14,8 +14,9 @@ const PLACES := {
 	&"mouse": Rect2(85, 0, 21, TALL),
 	&"sound": Rect2(107, 0, 22, TALL),
 	&"muted": Rect2(130, 0, 22, TALL),
+	&"esc": Rect2(154, 0, 36, TALL),
 }
-const TAPPABLE: Array[StringName] = [&"q", &"sound"]
+const TAPPABLE: Array[StringName] = [&"q", &"esc", &"sound"]
 
 var is_muted: bool = false: set = _set_muted
 var _sound: TextureButton

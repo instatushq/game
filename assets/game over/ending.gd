@@ -1,9 +1,8 @@
 class_name Ending extends Control
 
 ## The end of a run: how long the ship stayed up, and a way to play again, save the score or share it.
+## The best players of the month see their place written in the sky instead.
 
-const RANK_ADDRESS: String = RaceResults.ADDRESS + "/leaderboard/rank/%d?race=current"
-const RANK_TIMEOUT: float = 3.0
 const NARROW: float = 540.0
 ## Below this the scene no longer fits beside the words, so it moves under them and shrinks.
 const SMALL: float = 480.0
@@ -43,11 +42,11 @@ const SHARE_SCRIPT := """(() => {
 })()"""
 
 @onready var transitions: TransitionScreen = $"../Transition Screen"
-@onready var rank_request: HTTPRequest = $RankRequest
 @onready var studio: SubViewport = $Studio
 @onready var share_picture: SharePicture = $Studio/SharePicture
 
 var _scene := EndingScene.new()
+var _sky: SkyScene
 var _play := InkButton.new()
 var _save := InkButton.new()
 var _share := InkButton.new()
@@ -64,36 +63,58 @@ func _ready() -> void:
 	_play.pressed.connect(_leave_for.bind("res://assets/main scene.tscn"))
 	_save.pressed.connect(_leave_for.bind("res://assets/game over/game over.tscn"))
 	_share.pressed.connect(_share_run)
+	_scene.nose_hit.connect(Music.get_node("AstronautVoice").say.bind(&"crushed"))
 	share_picture.show_run(_up_for)
 	studio.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if Calm.is_on:
 		_scene.rest()
 	resized.connect(_lay_out)
+	Stats.ask_for_place()
+	if Stats.is_asking_for_place:
+		Stats.place_answered.connect(_on_late_place, CONNECT_ONE_SHOT)
+	else:
+		_show_place()
 	_lay_out()
-	_ask_for_rank()
 
-func _ask_for_rank() -> void:
-	rank_request.timeout = RANK_TIMEOUT
-	rank_request.request_completed.connect(_on_rank_answered)
-	if rank_request.request(RANK_ADDRESS % Stats.current_score) != OK:
-		_show_score("")
+func _on_late_place() -> void:
+	if _is_top_place():
+		transitions.transition(_show_place, TransitionScreen.TransitionPoint.MIDDLE)
+	else:
+		_show_place()
 
-func _on_rank_answered(_result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	var answer = JSON.parse_string(body.get_string_from_utf8()) if code == 200 else null
-	if answer == null:
-		_show_score("")
-		return
-	var rank := int(answer.rank)
-	_show_score(", %d%s place" % [rank, Rank.get_ordinal_suffix(rank)])
+func _is_top_place() -> bool:
+	return Stats.current_score > 0 and Stats.place > GameStats.NO_PLACE and Stats.place <= SkyScene.LAST_PLACE
 
-func _show_score(place: String) -> void:
-	_score_words = "%d XP%s" % [Stats.current_score, place]
-	queue_redraw()
+func _show_place() -> void:
+	_score_words = "%d XP" % Stats.current_score
+	if _is_top_place():
+		_open_sky()
+	elif Stats.place > GameStats.NO_PLACE:
+		_score_words += ", %d%s place" % [Stats.place, Rank.get_ordinal_suffix(Stats.place)]
+
+func _open_sky() -> void:
+	_sky = SkyScene.new(Stats.place)
+	if Calm.is_on:
+		_sky.skip()
+	share_picture.show_place(Stats.place, _up_for)
+	studio.render_target_update_mode = SubViewport.UPDATE_ONCE
+	Music.get_node("AstronautVoice").say(&"win")
+	_lay_out()
 
 func _process(delta: float) -> void:
-	if not Calm.is_on:
-		_scene.advance(delta, _play.is_lit())
 	queue_redraw()
+	if Calm.is_on:
+		return
+	if _sky != null:
+		_sky.advance(delta)
+	else:
+		_scene.advance(delta, _play.is_lit())
+
+func _skip() -> void:
+	if _sky != null:
+		_sky.skip()
+	else:
+		_scene.skip()
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event.is_pressed() or event.is_echo():
@@ -101,11 +122,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if event.physical_keycode == KEY_SPACE:
 		_leave_for("res://assets/main scene.tscn")
 	else:
-		_scene.skip()
+		_skip()
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.is_pressed():
-		_scene.skip()
+		_skip()
 
 func _leave_for(address: String) -> void:
 	if _is_leaving:
@@ -140,7 +161,18 @@ func _lay_out() -> void:
 	_scene.sun_x = _sun_at(wide)
 	_scene.quiet = Rect2(Vector2.ZERO, Vector2(_margin + LEAST_TIME_WIDE, WORDS_TALL) / _zoom)
 	_scene.lay_out()
+	if _sky != null:
+		_lay_out_sky(wide, is_narrow)
 	_place_buttons(unit, is_narrow)
+
+func _lay_out_sky(wide: float, is_narrow: bool) -> void:
+	_sky.wide = wide
+	_sky.margin = _margin
+	_sky.zoom = SMALL_SCENE_ZOOM if is_narrow else 1.0
+	_sky.ground = 244.0 if is_narrow else 292.0
+	_sky.top = 56.0 if is_narrow else 46.0
+	_sky.most_block = 12.0 if is_narrow else 24.0
+	_sky.lay_out()
 
 func _sun_at(wide: float) -> float:
 	if wide < SMALL:
@@ -148,21 +180,52 @@ func _sun_at(wide: float) -> float:
 	var beside_words := _margin + LEAST_TIME_WIDE + EndingScene.RADIUS
 	return roundf(minf(wide - SUN_EDGE, maxf(wide * SUN_SHARE, beside_words)))
 
+## The wide button is the one that matters most here: playing again, or showing off a top place.
 func _place_buttons(unit: float, is_narrow: bool) -> void:
-	var left := _margin
-	var ink := PixelInk.new(self, unit)
-	var save_size := Vector2(roundf(ink.width("Save score", 1.5)) + LINK_EDGE * 2.0, LINK_TALL)
-	var share_size := Vector2(roundf(ink.width("Share", 1.5)) + LINK_EDGE * 2.0, LINK_TALL)
+	var main := _play if _sky == null else _share
+	var last := _share if _sky == null else _play
+	var last_size := _link_size(_share_word if _sky == null else "Play again", unit)
+	var save_size := _link_size("Save score", unit)
 	if is_narrow:
-		_play.put(Rect2(left, 294, size.x / unit - left * 2.0, PLAY_SIZE.y), unit)
-		_save.put(Rect2(Vector2(left - LINK_EDGE, 328), save_size), unit)
-		_share.put(Rect2(Vector2(size.x / unit - left - share_size.x + LINK_EDGE, 328), share_size), unit)
+		main.put(Rect2(_margin, 294, size.x / unit - _margin * 2.0, PLAY_SIZE.y), unit)
+		_save.put(Rect2(Vector2(_margin - LINK_EDGE, 328), save_size), unit)
+		last.put(Rect2(Vector2(size.x / unit - _margin - last_size.x + LINK_EDGE, 328), last_size), unit)
 		return
-	_play.put(Rect2(Vector2(left, 326), PLAY_SIZE), unit)
-	_save.put(Rect2(Vector2(left + 176.0 - LINK_EDGE, 326), save_size), unit)
-	_share.put(Rect2(Vector2(left + 260.0 - LINK_EDGE, 326), share_size), unit)
+	main.put(Rect2(Vector2(_margin, 326), PLAY_SIZE), unit)
+	_save.put(Rect2(Vector2(_margin + 176.0 - LINK_EDGE, 326), save_size), unit)
+	last.put(Rect2(Vector2(_margin + 260.0 - LINK_EDGE, 326), last_size), unit)
+
+func _link_size(word: String, unit: float) -> Vector2:
+	return Vector2(roundf(PixelInk.new(self, unit).width(word, 1.5)) + LINK_EDGE * 2.0, LINK_TALL)
 
 func _draw() -> void:
+	if _sky != null:
+		_draw_sky()
+	else:
+		_draw_run()
+
+func _draw_sky() -> void:
+	var ink := PixelInk.new(self, _unit())
+	var wide := size.x / _unit()
+	var is_narrow := _is_narrow()
+	_sky.paint(ink, Signs.SCREEN_HEIGHT)
+	_draw_main(ink, _share, _share_word)
+	_draw_link(ink, _save, "Save score")
+	_draw_link(ink, _play, "Play again")
+	if not _sky.can_read_words():
+		return
+	var words := "Place in %s" % RaceMonth.name_of(RaceMonth.current())
+	var time := RunTime.words_of(_up_for)
+	if is_narrow:
+		ink.words(words, Vector2(_margin, _sky.words_bottom() + 28.0), Color.WHITE, 2.0)
+		ink.words(time, Vector2(_margin, _sky.words_bottom() + 48.0), PixelInk.GOLD, 2.0)
+		ink.words(_score_words, Vector2(_margin, 280), PixelInk.GOLD)
+		return
+	ink.words(words, Vector2(_margin, 241), Color.WHITE, 2.5)
+	ink.words(time, Vector2(_margin + ink.width(words, 2.5) + 18.0, 241), PixelInk.GOLD, 2.5)
+	ink.words_until(_score_words, Vector2(wide - _margin, 342), PixelInk.GOLD)
+
+func _draw_run() -> void:
 	var ink := PixelInk.new(self, _unit())
 	var scene_ink := PixelInk.new(self, _unit() * _zoom)
 	var wide := size.x / _unit()
@@ -174,7 +237,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	ink.words("You kept the ship up for", Vector2(_margin, 52 if is_narrow else 56), Color.WHITE, 1.0 if is_narrow else 1.5)
 	_draw_time(ink, wide, is_narrow)
-	_draw_play(ink)
+	_draw_main(ink, _play, "Play again", "Space")
 	_draw_link(ink, _save, "Save score")
 	_draw_link(ink, _share, _share_word)
 	if not _scene.has_landed:
@@ -194,20 +257,20 @@ func _draw_time(ink: PixelInk, wide: float, is_narrow: bool) -> void:
 	var color := PixelInk.GOLD if is_final else Color.WHITE
 	RunTime.paint(ink, words, Vector2(_margin - 1.0, 102 if is_narrow else 128), 5.0 if is_narrow else 8.0, most, color, hop)
 
-func _draw_play(ink: PixelInk) -> void:
-	var at := _play.place.position
-	var wide := _play.place.size.x
-	var key_wide := roundf(ink.width("Space", 1.0)) + 8.0
-	var key_at := at + Vector2(wide - key_wide - 8.0, 6)
+func _draw_main(ink: PixelInk, button: InkButton, word: String, key: String = "") -> void:
+	var at := button.place.position
+	var wide := button.place.size.x
 	ink.block(at + Vector2(0, 3), Vector2(wide, PLAY_SIZE.y), PLAY_SHADE)
-	ink.block(at, Vector2(wide, PLAY_SIZE.y), PixelInk.LIGHT_TEAL if _play.is_lit() else PixelInk.TEAL)
+	ink.block(at, Vector2(wide, PLAY_SIZE.y), PixelInk.LIGHT_TEAL if button.is_lit() else PixelInk.TEAL)
 	ink.block(at, Vector2(wide, 1.5), PLAY_LIGHT)
-	ink.words("Play again", at + Vector2(11, 17), PixelInk.SHADE, 2.0)
-	if _is_narrow():
+	ink.words(word, at + Vector2(11, 17), PixelInk.SHADE, 2.0)
+	if key == "" or _is_narrow():
 		return
+	var key_wide := roundf(ink.width(key, 1.0)) + 8.0
+	var key_at := at + Vector2(wide - key_wide - 8.0, 6)
 	ink.block(key_at + Vector2(0, 1), Vector2(key_wide, 11), PixelInk.KEY_DARK)
 	ink.block(key_at, Vector2(key_wide, 10.5), PixelInk.KEY)
-	ink.words("Space", key_at + Vector2(4.5, 7.5), PixelInk.STONE, 1.0)
+	ink.words(key, key_at + Vector2(4.5, 7.5), PixelInk.STONE, 1.0)
 
 func _draw_link(ink: PixelInk, link: InkButton, word: String) -> void:
 	var at := link.place.position + Vector2(LINK_EDGE, 16)

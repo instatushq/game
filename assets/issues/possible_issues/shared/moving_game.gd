@@ -19,7 +19,6 @@ func advance(delta: float) -> void:
 	keys = Vector2(_key("move_right") - _key("move_left"), _key("move_down") - _key("move_up"))
 	if keys != Vector2.ZERO:
 		uses_keys = true
-		begin()
 	elif _pointer_was != Vector2.INF and pointer.distance_to(_pointer_was) > 1.5:
 		uses_keys = false
 	_pointer_was = pointer
