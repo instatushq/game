@@ -3,6 +3,7 @@ class_name LeaderboardUI extends Control
 const LIST_ROWS_WITH_FORM: int = 10
 const ROW_HEIGHT: float = 71.0
 const BUTTONS_TOP: float = 1163.0
+const THIS_MONTH: String = "this-month"
 const PAST_RACES: String = "past-races"
 const LINK_HINT: String = "Players can click it on the list"
 const LOADING_HINT: String = "Check your connection and open it again"
@@ -44,7 +45,7 @@ var screen_transition: TransitionScreen
 @export var entry_scene: PackedScene = null
 var is_form_enabled: bool = true
 
-var shown: String = RaceResults.CURRENT
+var shown: String = THIS_MONTH
 var this_month: String = RaceMonth.current()
 var days_left: int = RaceMonth.days_left()
 var last_opened: String = RaceResults.ALL_TIME
@@ -89,14 +90,14 @@ func _show_form() -> void:
 	save_button.disabled = true
 
 func _show_this_month() -> void:
-	shown = RaceResults.CURRENT
+	shown = THIS_MONTH
 	_write_this_month()
 	_show_race([])
 	_load_this_month()
 
 func _load_this_month() -> void:
 	results.load_races()
-	results.load_players(RaceResults.CURRENT)
+	results.load_players(this_month)
 
 func _write_this_month() -> void:
 	var days := "day" if days_left == 1 else "days"
@@ -119,7 +120,7 @@ func _show_players(players: Array) -> void:
 	start_game_button.visible = false
 	if not race.has_new_score:
 		main_menu_button.theme = main_theme
-	race.show_leaders(players, shown != RaceResults.CURRENT and shown != RaceResults.ALL_TIME)
+	race.show_leaders(players, shown != THIS_MONTH and shown != RaceResults.ALL_TIME)
 	for i in ui_entries.size():
 		ui_entries[i].visible = i < players.size()
 		if i < players.size():
@@ -168,10 +169,14 @@ func _on_race_opened(opened: Dictionary) -> void:
 	results.load_players(shown)
 
 func _on_races_loaded(races: Dictionary) -> void:
+	var is_new_month: bool = races.month != this_month
 	this_month = races.month
 	days_left = races.daysLeft
-	if shown == RaceResults.CURRENT:
+	if shown == THIS_MONTH:
 		_write_this_month()
+		if is_new_month:
+			_show_players([])
+			results.load_players(this_month)
 	if races.past == listed_races and races.allTime == listed_leaders:
 		return
 	listed_races = races.past
